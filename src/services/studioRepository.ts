@@ -1,0 +1,689 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  createDefaultSeedBookings,
+  DEFAULT_PACKAGES,
+  DEFAULT_SITE_SETTINGS,
+} from '../data/defaultSeed';
+import type {
+  BookingRecord,
+  BookingReceipt,
+  BookingStatus,
+  BookingSubmissionInput,
+  PhotographyPackage,
+  PublicCalendarEntry,
+  SiteSettings,
+} from '../types/studio';
+import { getTodayWibDateString, parseIsoDateParts } from '../utils/dates';
+
+const STORAGE_KEYS = {
+  settings: 'noetic_visual_site_settings_v1',
+  packages: 'noetic_visual_packages_v1',
+  bookings: 'noetic_visual_bookings_v1',
+  localAdmin: 'noetic_visual_local_admin_v1',
+};
+
+const ACTIVE_CALENDAR_STATUSES = new Set<BookingStatus>(['pending', 'confirmed', 'blocked']);
+
+let cachedSupabaseClient: SupabaseClient | null | undefined;
+let memoryLocalAdminSession: { authenticated: boolean; email: string } | null = null;
+
+function getSupabaseEnv(): { url: string; anonKey: string } | null {
+  const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
+  const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
+  if (!url || !anonKey) return null;
+  return { url, anonKey };
+}
+
+export function isSupabaseConfigured(): boolean {
+  return getSupabaseEnv() !== null;
+}
+
+function getSupabase(): SupabaseClient | null {
+  if (cachedSupabaseClient !== undefined) return cachedSupabaseClient;
+  const env = getSupabaseEnv();
+  if (!env) {
+    cachedSupabaseClient = null;
+    return null;
+  }
+  cachedSupabaseClient = createClient(env.url, env.anonKey);
+  return cachedSupabaseClient;
+}
+
+function readJsonStorage<T>(key: string, fallback: () => T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) {
+      const seed = fallback();
+      window.localStorage.setItem(key, JSON.stringify(seed));
+      return seed;
+    }
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback();
+  }
+}
+
+function writeJsonStorage<T>(key: string, value: T): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors in restricted contexts
+  }
+}
+
+function generateUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `id-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+}
+
+function generateBookingCode(bookingDate: string): string {
+  const datePart = bookingDate.replace(/-/g, '').slice(2);
+  const hex = generateUuid().replace(/-/g, '').slice(0, 4).toUpperCase();
+  return `NV-${datePart}-${hex}`;
+}
+
+async function hashPasscodeWithSalt(password: string, saltHex: string): Promise<string> {
+  const encoded = new TextEncoder().encode(`${saltHex}:${password}`);
+  const digest = await crypto.subtle.digest('SHA-256', encoded);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function generateSaltHex(): string {
+  const arr = new Uint8Array(16);
+  crypto.getRandomValues(arr);
+  return Array.from(arr)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function assertSupabaseAdmin(sb: SupabaseClient): Promise<{ email: string }> {
+  const { data, error } = await sb.auth.getSession();
+  if (error || !data.session) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+  const role = data.session.user.app_metadata?.role;
+  if (role !== 'admin') {
+    throw new Error('ADMIN_FORBIDDEN');
+  }
+  return { email: data.session.user.email ?? 'admin@noetic.visual' };
+}
+
+export async function getSiteSettings(): Promise<SiteSettings> {
+  const sb = getSupabase();
+  if (sb) {
+    const { data, error } = await sb
+      .from('site_settings')
+      .select('*')
+      .eq('id', 1)
+      .maybeSingle();
+    if (error) throw error;
+    if (data) return data as SiteSettings;
+    return { ...DEFAULT_SITE_SETTINGS };
+  }
+
+  return readJsonStorage<SiteSettings>(STORAGE_KEYS.settings, () => ({ ...DEFAULT_SITE_SETTINGS }));
+}
+
+export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<SiteSettings> {
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+    const current = await getSiteSettings();
+    const payload = {
+      ...current,
+      ...patch,
+      id: 1,
+      updated_at: new Date().toISOString(),
+    };
+    const { data, error } = await sb
+      .from('site_settings')
+      .upsert(payload, { onConflict: 'id' })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return data as SiteSettings;
+  }
+
+  if (!memoryLocalAdminSession?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+  const current = await getSiteSettings();
+  const next: SiteSettings = {
+    ...current,
+    ...patch,
+    id: 1,
+    updated_at: new Date().toISOString(),
+  };
+  writeJsonStorage(STORAGE_KEYS.settings, next);
+  return next;
+}
+
+export async function getActivePackages(): Promise<PhotographyPackage[]> {
+  const sb = getSupabase();
+  if (sb) {
+    const { data, error } = await sb
+      .from('packages')
+      .select('*')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as PhotographyPackage[];
+  }
+
+  const all = readJsonStorage<PhotographyPackage[]>(STORAGE_KEYS.packages, () => [
+    ...DEFAULT_PACKAGES,
+  ]);
+  return all.filter((p) => p.is_active).sort((a, b) => a.sort_order - b.sort_order);
+}
+
+export async function getAllPackages(): Promise<PhotographyPackage[]> {
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+    const { data, error } = await sb
+      .from('packages')
+      .select('*')
+      .order('sort_order', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as PhotographyPackage[];
+  }
+
+  if (!memoryLocalAdminSession?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+  const all = readJsonStorage<PhotographyPackage[]>(STORAGE_KEYS.packages, () => [
+    ...DEFAULT_PACKAGES,
+  ]);
+  return [...all].sort((a, b) => a.sort_order - b.sort_order);
+}
+
+export async function savePackage(
+  pkg: Partial<PhotographyPackage> & { name: string }
+): Promise<PhotographyPackage> {
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+    if (pkg.id) {
+      const { data, error } = await sb
+        .from('packages')
+        .update({
+          name: pkg.name,
+          category: pkg.category ?? 'Wedding',
+          duration_label: pkg.duration_label ?? '8 Jam Liputan',
+          price_idr: Number(pkg.price_idr ?? 0),
+          deliverables: pkg.deliverables ?? '',
+          is_active: pkg.is_active ?? true,
+          sort_order: Number(pkg.sort_order ?? 0),
+        })
+        .eq('id', pkg.id)
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as PhotographyPackage;
+    }
+
+    const { data, error } = await sb
+      .from('packages')
+      .insert({
+        name: pkg.name,
+        category: pkg.category ?? 'Wedding',
+        duration_label: pkg.duration_label ?? '8 Jam Liputan',
+        price_idr: Number(pkg.price_idr ?? 0),
+        deliverables: pkg.deliverables ?? '',
+        is_active: pkg.is_active ?? true,
+        sort_order: Number(pkg.sort_order ?? 0),
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return data as PhotographyPackage;
+  }
+
+  if (!memoryLocalAdminSession?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+  const all = readJsonStorage<PhotographyPackage[]>(STORAGE_KEYS.packages, () => [
+    ...DEFAULT_PACKAGES,
+  ]);
+  if (pkg.id) {
+    const updated = all.map((item) =>
+      item.id === pkg.id
+        ? {
+            ...item,
+            name: pkg.name,
+            category: pkg.category ?? item.category,
+            duration_label: pkg.duration_label ?? item.duration_label,
+            price_idr: Number(pkg.price_idr ?? item.price_idr),
+            deliverables: pkg.deliverables ?? item.deliverables,
+            is_active: pkg.is_active ?? item.is_active,
+            sort_order: Number(pkg.sort_order ?? item.sort_order),
+          }
+        : item
+    );
+    writeJsonStorage(STORAGE_KEYS.packages, updated);
+    const saved = updated.find((i) => i.id === pkg.id);
+    if (!saved) throw new Error('PACKAGE_NOT_FOUND');
+    return saved;
+  }
+
+  const created: PhotographyPackage = {
+    id: generateUuid(),
+    name: pkg.name,
+    category: pkg.category ?? 'Wedding',
+    duration_label: pkg.duration_label ?? '8 Jam Liputan',
+    price_idr: Number(pkg.price_idr ?? 0),
+    deliverables: pkg.deliverables ?? '',
+    is_active: pkg.is_active ?? true,
+    sort_order: Number(pkg.sort_order ?? all.length + 1),
+    created_at: new Date().toISOString(),
+  };
+  writeJsonStorage(STORAGE_KEYS.packages, [...all, created]);
+  return created;
+}
+
+export async function deletePackage(id: string): Promise<void> {
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+    const { error } = await sb.from('packages').delete().eq('id', id);
+    if (error) throw error;
+    return;
+  }
+
+  if (!memoryLocalAdminSession?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+  const all = readJsonStorage<PhotographyPackage[]>(STORAGE_KEYS.packages, () => [
+    ...DEFAULT_PACKAGES,
+  ]);
+  writeJsonStorage(
+    STORAGE_KEYS.packages,
+    all.filter((item) => item.id !== id)
+  );
+}
+
+export async function getPublicCalendar(
+  startDate: string,
+  endDate: string
+): Promise<PublicCalendarEntry[]> {
+  const sb = getSupabase();
+  if (sb) {
+    const { data, error } = await sb.rpc('get_public_calendar', {
+      p_start: startDate,
+      p_end: endDate,
+    });
+    if (error) throw error;
+    return (data ?? []) as PublicCalendarEntry[];
+  }
+
+  const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
+  return all
+    .filter(
+      (b) =>
+        b.booking_date >= startDate &&
+        b.booking_date <= endDate &&
+        ACTIVE_CALENDAR_STATUSES.has(b.status)
+    )
+    .map((b) => ({
+      booking_date: b.booking_date,
+      status: b.status as 'pending' | 'confirmed' | 'blocked',
+    }))
+    .sort((a, b) => a.booking_date.localeCompare(b.booking_date));
+}
+
+export async function submitBooking(input: BookingSubmissionInput): Promise<BookingReceipt> {
+  const sb = getSupabase();
+  if (sb) {
+    const { data, error } = await sb.rpc('submit_booking', {
+      p_booking_date: input.booking_date,
+      p_session_time: input.session_time,
+      p_package_id: input.package_id,
+      p_package_name: input.package_name,
+      p_client_name: input.client_name,
+      p_partner_or_brand: input.partner_or_brand,
+      p_client_whatsapp: input.client_whatsapp,
+      p_client_email: input.client_email,
+      p_client_instagram: input.client_instagram,
+      p_event_location: input.event_location,
+      p_notes: input.notes,
+    });
+    if (error) {
+      if (error.code === '23505' || error.message.includes('DATE_ALREADY_BOOKED')) {
+        throw new Error('DATE_ALREADY_BOOKED');
+      }
+      if (error.message.includes('INVALID_OR_PAST_DATE')) {
+        throw new Error('INVALID_OR_PAST_DATE');
+      }
+      if (error.message.includes('MISSING_REQUIRED_FIELDS')) {
+        throw new Error('MISSING_REQUIRED_FIELDS');
+      }
+      throw error;
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    return {
+      booking_code: row.booking_code,
+      booking_date: row.booking_date,
+      package_name: row.package_name,
+      status: row.status,
+      client_name: input.client_name.trim(),
+      session_time: input.session_time,
+      event_location: input.event_location.trim(),
+    };
+  }
+
+  // Local preview mode: mirror exact server RPC validation and partial unique index
+  const today = getTodayWibDateString();
+  if (!parseIsoDateParts(input.booking_date) || input.booking_date < today) {
+    throw new Error('INVALID_OR_PAST_DATE');
+  }
+  if (
+    !input.client_name.trim() ||
+    !input.client_whatsapp.trim() ||
+    !input.client_email.trim() ||
+    !input.event_location.trim()
+  ) {
+    throw new Error('MISSING_REQUIRED_FIELDS');
+  }
+
+  const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
+  const conflict = all.find(
+    (b) => b.booking_date === input.booking_date && ACTIVE_CALENDAR_STATUSES.has(b.status)
+  );
+  if (conflict) {
+    throw new Error('DATE_ALREADY_BOOKED');
+  }
+
+  const packages = readJsonStorage<PhotographyPackage[]>(STORAGE_KEYS.packages, () => [
+    ...DEFAULT_PACKAGES,
+  ]);
+  const matchedPkg = input.package_id
+    ? packages.find((p) => p.id === input.package_id && p.is_active)
+    : undefined;
+  const resolvedPackageName =
+    matchedPkg?.name ?? (input.package_name.trim() || 'Custom Session');
+
+  const nowIso = new Date().toISOString();
+  const code = generateBookingCode(input.booking_date);
+  const record: BookingRecord = {
+    id: generateUuid(),
+    booking_code: code,
+    booking_date: input.booking_date,
+    session_time: input.session_time || 'Full Day (Fleksibel)',
+    package_id: matchedPkg ? matchedPkg.id : null,
+    package_name: resolvedPackageName,
+    client_name: input.client_name.trim(),
+    partner_or_brand: input.partner_or_brand.trim(),
+    client_whatsapp: input.client_whatsapp.trim(),
+    client_email: input.client_email.trim(),
+    client_instagram: input.client_instagram.trim(),
+    event_location: input.event_location.trim(),
+    notes: input.notes.trim(),
+    admin_note: '',
+    status: 'pending',
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+
+  writeJsonStorage(STORAGE_KEYS.bookings, [record, ...all]);
+  return {
+    booking_code: record.booking_code,
+    booking_date: record.booking_date,
+    package_name: record.package_name,
+    status: record.status,
+    client_name: record.client_name,
+    session_time: record.session_time,
+    event_location: record.event_location,
+  };
+}
+
+export async function getAdminBookings(): Promise<BookingRecord[]> {
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+    const { data, error } = await sb
+      .from('bookings')
+      .select('*')
+      .order('booking_date', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as BookingRecord[];
+  }
+
+  if (!memoryLocalAdminSession?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+  const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
+  return [...all].sort((a, b) => a.booking_date.localeCompare(b.booking_date));
+}
+
+export async function updateBooking(
+  id: string,
+  patch: { status?: BookingStatus; admin_note?: string }
+): Promise<BookingRecord> {
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+    const { data, error } = await sb
+      .from('bookings')
+      .update({
+        ...patch,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select('*')
+      .single();
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error('DATE_ALREADY_BOOKED');
+      }
+      throw error;
+    }
+    return data as BookingRecord;
+  }
+
+  if (!memoryLocalAdminSession?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+  const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
+  const target = all.find((b) => b.id === id);
+  if (!target) throw new Error('BOOKING_NOT_FOUND');
+
+  if (patch.status && ACTIVE_CALENDAR_STATUSES.has(patch.status)) {
+    const conflict = all.find(
+      (b) =>
+        b.id !== id &&
+        b.booking_date === target.booking_date &&
+        ACTIVE_CALENDAR_STATUSES.has(b.status)
+    );
+    if (conflict) {
+      throw new Error('DATE_ALREADY_BOOKED');
+    }
+  }
+
+  const updatedRecord: BookingRecord = {
+    ...target,
+    ...patch,
+    updated_at: new Date().toISOString(),
+  };
+  writeJsonStorage(
+    STORAGE_KEYS.bookings,
+    all.map((b) => (b.id === id ? updatedRecord : b))
+  );
+  return updatedRecord;
+}
+
+export async function blockDateManually(date: string, note: string): Promise<BookingRecord> {
+  if (!parseIsoDateParts(date)) {
+    throw new Error('INVALID_OR_PAST_DATE');
+  }
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+    const { data, error } = await sb
+      .from('bookings')
+      .insert({
+        booking_code: generateBookingCode(date),
+        booking_date: date,
+        session_time: 'Full Day (Fleksibel)',
+        package_id: null,
+        package_name: 'Studio Block',
+        client_name: 'Jadwal Internal Studio',
+        partner_or_brand: '',
+        client_whatsapp: '',
+        client_email: '',
+        client_instagram: '',
+        event_location: '-',
+        notes: note.trim() || 'Tanggal diblokir oleh admin.',
+        admin_note: note.trim() || 'Diblokir manual.',
+        status: 'blocked',
+      })
+      .select('*')
+      .single();
+    if (error) {
+      if (error.code === '23505') throw new Error('DATE_ALREADY_BOOKED');
+      throw error;
+    }
+    return data as BookingRecord;
+  }
+
+  if (!memoryLocalAdminSession?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+  const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
+  const conflict = all.find(
+    (b) => b.booking_date === date && ACTIVE_CALENDAR_STATUSES.has(b.status)
+  );
+  if (conflict) {
+    throw new Error('DATE_ALREADY_BOOKED');
+  }
+  const nowIso = new Date().toISOString();
+  const created: BookingRecord = {
+    id: generateUuid(),
+    booking_code: generateBookingCode(date),
+    booking_date: date,
+    session_time: 'Full Day (Fleksibel)',
+    package_id: null,
+    package_name: 'Studio Block',
+    client_name: 'Jadwal Internal Studio',
+    partner_or_brand: '',
+    client_whatsapp: '',
+    client_email: '',
+    client_instagram: '',
+    event_location: '-',
+    notes: note.trim() || 'Tanggal diblokir oleh admin.',
+    admin_note: note.trim() || 'Diblokir manual.',
+    status: 'blocked',
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+  writeJsonStorage(STORAGE_KEYS.bookings, [created, ...all]);
+  return created;
+}
+
+interface StoredLocalAdminCredential {
+  email: string;
+  saltHex: string;
+  hashHex: string;
+}
+
+export function hasLocalAdminSetup(): boolean {
+  try {
+    return Boolean(window.localStorage.getItem(STORAGE_KEYS.localAdmin));
+  } catch {
+    return false;
+  }
+}
+
+export async function setupLocalAdmin(email: string, password: string): Promise<{ email: string }> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Masukkan email admin yang valid.');
+  }
+  if (password.length < 6) {
+    throw new Error('Kata sandi minimal 6 karakter.');
+  }
+  if (hasLocalAdminSetup()) {
+    throw new Error('Akun admin lokal sudah terdaftar. Silakan masuk.');
+  }
+  const saltHex = generateSaltHex();
+  const hashHex = await hashPasscodeWithSalt(password, saltHex);
+  const payload: StoredLocalAdminCredential = {
+    email: cleanEmail,
+    saltHex,
+    hashHex,
+  };
+  writeJsonStorage(STORAGE_KEYS.localAdmin, payload);
+  memoryLocalAdminSession = { authenticated: true, email: cleanEmail };
+  return { email: cleanEmail };
+}
+
+export async function getAdminSession(): Promise<{
+  authenticated: boolean;
+  email?: string;
+  mode: 'supabase' | 'local-preview';
+}> {
+  const sb = getSupabase();
+  if (sb) {
+    const { data } = await sb.auth.getSession();
+    const user = data.session?.user;
+    if (user && user.app_metadata?.role === 'admin') {
+      return {
+        authenticated: true,
+        email: user.email,
+        mode: 'supabase',
+      };
+    }
+    return { authenticated: false, mode: 'supabase' };
+  }
+
+  return {
+    authenticated: Boolean(memoryLocalAdminSession?.authenticated),
+    email: memoryLocalAdminSession?.email,
+    mode: 'local-preview',
+  };
+}
+
+export async function signInAdmin(email: string, password: string): Promise<{ email: string }> {
+  const sb = getSupabase();
+  if (sb) {
+    const { data, error } = await sb.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (error) {
+      throw new Error('Email atau kata sandi admin tidak valid.');
+    }
+    if (data.user?.app_metadata?.role !== 'admin') {
+      await sb.auth.signOut();
+      throw new Error('Akun ini tidak memiliki hak akses admin (app_metadata.role).');
+    }
+    return { email: data.user.email ?? email.trim() };
+  }
+
+  const stored = readJsonStorage<StoredLocalAdminCredential | null>(
+    STORAGE_KEYS.localAdmin,
+    () => null
+  );
+  if (!stored) {
+    throw new Error('ADMIN_NOT_CLAIMED');
+  }
+  const cleanEmail = email.trim().toLowerCase();
+  const attemptHash = await hashPasscodeWithSalt(password, stored.saltHex);
+  if (cleanEmail !== stored.email || attemptHash !== stored.hashHex) {
+    throw new Error('Email atau kata sandi admin tidak sesuai.');
+  }
+  memoryLocalAdminSession = { authenticated: true, email: stored.email };
+  return { email: stored.email };
+}
+
+export async function signOutAdmin(): Promise<void> {
+  const sb = getSupabase();
+  if (sb) {
+    await sb.auth.signOut();
+    return;
+  }
+  memoryLocalAdminSession = null;
+}

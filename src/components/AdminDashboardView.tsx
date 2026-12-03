@@ -1,0 +1,1285 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  CalendarX2,
+  Check,
+  ExternalLink,
+  LogOut,
+  Plus,
+  Trash2,
+  AlertTriangle,
+} from 'lucide-react';
+import {
+  blockDateManually,
+  deletePackage,
+  getAdminBookings,
+  getAllPackages,
+  isSupabaseConfigured,
+  savePackage,
+  signOutAdmin,
+  updateBooking,
+  updateSiteSettings,
+} from '../services/studioRepository';
+import type {
+  BookingRecord,
+  BookingStatus,
+  ExternalBookingMode,
+  HeroPreset,
+  PhotographyPackage,
+  PortalMode,
+  SiteSettings,
+} from '../types/studio';
+import { formatIdrCurrency, formatIndonesianDate, getTodayWibDateString } from '../utils/dates';
+import { normalizePortalUrl } from '../utils/urlNormalizer';
+import { sanitizeWhatsAppNumber } from '../utils/bookingValidation';
+import { EditorialImage } from './EditorialImage';
+
+type AdminTab = 'bookings' | 'appearance' | 'packages' | 'portals';
+
+interface AdminDashboardViewProps {
+  adminEmail: string;
+  settings: SiteSettings;
+  onSettingsUpdated: (next: SiteSettings) => void;
+  onPackagesUpdated: () => Promise<void>;
+  onCalendarUpdated: () => Promise<void>;
+  onOpenPublicSite: () => void;
+  onSignedOut: () => void;
+}
+
+const STATUS_LABELS: Record<BookingStatus, string> = {
+  pending: 'Menunggu',
+  confirmed: 'Terkonfirmasi',
+  completed: 'Selesai',
+  cancelled: 'Dibatalkan',
+  blocked: 'Diblokir',
+};
+
+const HERO_PRESET_OPTIONS: Array<{
+  id: HeroPreset;
+  name: string;
+  description: string;
+}> = [
+  {
+    id: 'split',
+    name: 'Asymmetric Editorial Split',
+    description: 'Tipografi editorial di kiri berpasangan dengan bingkai potret tinggi di kanan.',
+  },
+  {
+    id: 'cover',
+    name: 'Full-Bleed Lookbook Cover',
+    description: 'Foto sampul penuh berlatar gelap hangat dengan tipografi putih kontras tinggi.',
+  },
+  {
+    id: 'trio',
+    name: 'Curated 3-Frame Triptych',
+    description: 'Judul pembuka di atas diikuti tiga bingkai kurasi foto berdampingan.',
+  },
+];
+
+export function AdminDashboardView({
+  adminEmail,
+  settings,
+  onSettingsUpdated,
+  onPackagesUpdated,
+  onCalendarUpdated,
+  onOpenPublicSite,
+  onSignedOut,
+}: AdminDashboardViewProps) {
+  const [activeTab, setActiveTab] = useState<AdminTab>('bookings');
+  const [bookings, setBookings] = useState<BookingRecord[]>([]);
+  const [packages, setPackages] = useState<PhotographyPackage[]>([]);
+  const [loadingData, setLoadingData] = useState(true);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
+    null
+  );
+
+  // Bookings filter & manual block state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | BookingStatus>('all');
+  const [showBlockForm, setShowBlockForm] = useState(false);
+  const [blockDateInput, setBlockDateInput] = useState('');
+  const [blockNoteInput, setBlockNoteInput] = useState('');
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+
+  // Settings & Portal form state
+  const [draftSettings, setDraftSettings] = useState<SiteSettings>(settings);
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  // Package create/edit state
+  const [editingPkgId, setEditingPkgId] = useState<string | null>(null);
+  const [pkgName, setPkgName] = useState('');
+  const [pkgCategory, setPkgCategory] = useState('Wedding');
+  const [pkgDuration, setPkgDuration] = useState('8 Jam Liputan');
+  const [pkgPrice, setPkgPrice] = useState('5000000');
+  const [pkgDeliverables, setPkgDeliverables] = useState('');
+  const [pkgSortOrder, setPkgSortOrder] = useState('1');
+  const [pkgActive, setPkgActive] = useState(true);
+
+  const todayWib = getTodayWibDateString();
+
+  const loadAdminData = async () => {
+    setLoadingData(true);
+    try {
+      const [bkList, pkgList] = await Promise.all([getAdminBookings(), getAllPackages()]);
+      setBookings(bkList);
+      setPackages(pkgList);
+      const initialNotes: Record<string, string> = {};
+      for (const b of bkList) {
+        initialNotes[b.id] = b.admin_note ?? '';
+      }
+      setNoteDrafts(initialNotes);
+    } catch {
+      setFeedback({ type: 'error', text: 'Gagal memuat data admin. Periksa sesi Anda.' });
+    } finally {
+      setLoadingData(false);
+    }
+  };
+
+  useEffect(() => {
+    setDraftSettings(settings);
+  }, [settings]);
+
+  useEffect(() => {
+    void loadAdminData();
+  }, []);
+
+  const showToast = (type: 'success' | 'error', text: string) => {
+    setFeedback({ type, text });
+    setTimeout(() => {
+      setFeedback((prev) => (prev?.text === text ? null : prev));
+    }, 4500);
+  };
+
+  const handleStatusChange = async (id: string, nextStatus: BookingStatus) => {
+    try {
+      const updated = await updateBooking(id, { status: nextStatus });
+      setBookings((prev) => prev.map((b) => (b.id === id ? updated : b)));
+      await onCalendarUpdated();
+      showToast('success', `Status booking ${updated.booking_code} diperbarui menjadi ${STATUS_LABELS[nextStatus]}.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'DATE_ALREADY_BOOKED') {
+        showToast('error', 'Tanggal tersebut sudah terisi oleh booking aktif lainnya.');
+      } else {
+        showToast('error', 'Gagal memperbarui status booking.');
+      }
+    }
+  };
+
+  const handleSaveAdminNote = async (id: string) => {
+    try {
+      const updated = await updateBooking(id, { admin_note: noteDrafts[id] ?? '' });
+      setBookings((prev) => prev.map((b) => (b.id === id ? updated : b)));
+      showToast('success', `Catatan admin untuk ${updated.booking_code} disimpan.`);
+    } catch {
+      showToast('error', 'Gagal menyimpan catatan admin.');
+    }
+  };
+
+  const handleBlockDate = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!blockDateInput) {
+      showToast('error', 'Pilih tanggal yang ingin diblokir.');
+      return;
+    }
+    try {
+      const created = await blockDateManually(blockDateInput, blockNoteInput);
+      setBookings((prev) => [...prev, created].sort((a, b) => a.booking_date.localeCompare(b.booking_date)));
+      setBlockDateInput('');
+      setBlockNoteInput('');
+      setShowBlockForm(false);
+      await onCalendarUpdated();
+      showToast('success', `Tanggal ${formatIndonesianDate(created.booking_date, false)} berhasil diblokir.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'DATE_ALREADY_BOOKED') {
+        showToast('error', 'Tanggal ini sudah memiliki jadwal aktif/diblokir.');
+      } else {
+        showToast('error', 'Gagal memblokir tanggal.');
+      }
+    }
+  };
+
+  const handleSaveSettingsForm = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    try {
+      const saved = await updateSiteSettings(draftSettings);
+      onSettingsUpdated(saved);
+      showToast('success', 'Pengaturan situs dan opening layout berhasil disimpan.');
+    } catch {
+      showToast('error', 'Gagal menyimpan pengaturan situs.');
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const resetPkgForm = () => {
+    setEditingPkgId(null);
+    setPkgName('');
+    setPkgCategory('Wedding');
+    setPkgDuration('8 Jam Liputan');
+    setPkgPrice('5000000');
+    setPkgDeliverables('');
+    setPkgSortOrder(String(packages.length + 1));
+    setPkgActive(true);
+  };
+
+  const handleEditPackage = (pkg: PhotographyPackage) => {
+    setEditingPkgId(pkg.id);
+    setPkgName(pkg.name);
+    setPkgCategory(pkg.category);
+    setPkgDuration(pkg.duration_label);
+    setPkgPrice(String(pkg.price_idr));
+    setPkgDeliverables(pkg.deliverables);
+    setPkgSortOrder(String(pkg.sort_order));
+    setPkgActive(pkg.is_active);
+  };
+
+  const handleSavePackageForm = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pkgName.trim()) {
+      showToast('error', 'Nama paket wajib diisi.');
+      return;
+    }
+    try {
+      const saved = await savePackage({
+        id: editingPkgId ?? undefined,
+        name: pkgName.trim(),
+        category: pkgCategory.trim() || 'Wedding',
+        duration_label: pkgDuration.trim() || '8 Jam Liputan',
+        price_idr: Number(pkgPrice) || 0,
+        deliverables: pkgDeliverables.trim(),
+        sort_order: Number(pkgSortOrder) || 0,
+        is_active: pkgActive,
+      });
+      setPackages((prev) => {
+        const exists = prev.some((p) => p.id === saved.id);
+        const list = exists ? prev.map((p) => (p.id === saved.id ? saved : p)) : [...prev, saved];
+        return list.sort((a, b) => a.sort_order - b.sort_order);
+      });
+      await onPackagesUpdated();
+      resetPkgForm();
+      showToast('success', `Paket "${saved.name}" berhasil disimpan.`);
+    } catch {
+      showToast('error', 'Gagal menyimpan paket.');
+    }
+  };
+
+  const handleDeletePackage = async (pkg: PhotographyPackage) => {
+    try {
+      await deletePackage(pkg.id);
+      setPackages((prev) => prev.filter((p) => p.id !== pkg.id));
+      await onPackagesUpdated();
+      showToast('success', `Paket "${pkg.name}" dihapus.`);
+    } catch {
+      showToast('error', 'Gagal menghapus paket.');
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOutAdmin();
+    onSignedOut();
+  };
+
+  const filteredBookings = bookings.filter((b) => {
+    if (statusFilter !== 'all' && b.status !== statusFilter) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      b.booking_code.toLowerCase().includes(q) ||
+      b.client_name.toLowerCase().includes(q) ||
+      b.event_location.toLowerCase().includes(q) ||
+      b.package_name.toLowerCase().includes(q)
+    );
+  });
+
+  const pendingCount = bookings.filter((b) => b.status === 'pending').length;
+  const confirmedCount = bookings.filter((b) => b.status === 'confirmed').length;
+  const completedCount = bookings.filter((b) => b.status === 'completed').length;
+  const blockedCount = bookings.filter((b) => b.status === 'blocked').length;
+
+  return (
+    <div className="min-h-screen bg-[#F7F5F0] text-[#141413]">
+      {/* Workspace Top Bar */}
+      <header className="border-b border-[#141413]/15 bg-[#FAF9F6]">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-5 py-4 md:px-8">
+          <div className="flex items-center gap-3 text-sm">
+            <span className="font-editorial text-xl font-medium">{settings.vendor_name}</span>
+            <span className="text-[#5C5A55]" aria-hidden="true">
+              /
+            </span>
+            <span className="font-medium text-[#141413]">Panel Manajemen Studio</span>
+            <span className="hidden sm:inline text-xs text-[#5C5A55]">
+              · {isSupabaseConfigured() ? 'Supabase Terhubung' : 'Mode Pratinjau Lokal'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="hidden md:inline text-xs text-[#5C5A55]">{adminEmail}</span>
+            <button
+              type="button"
+              onClick={onOpenPublicSite}
+              className="inline-flex items-center gap-1.5 border border-[#141413]/20 px-3.5 py-2 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+            >
+              <span>Lihat Situs Publik</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="inline-flex items-center gap-1.5 bg-[#141413] px-3.5 py-2 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Keluar</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="mx-auto max-w-[1280px] px-5 md:px-8">
+          <div role="tablist" aria-label="Menu admin" className="flex items-center gap-6 overflow-x-auto">
+            {(
+              [
+                { id: 'bookings', label: 'Manajemen Booking' },
+                { id: 'appearance', label: 'Tampilan & Situs' },
+                { id: 'packages', label: 'Paket Fotografi' },
+                { id: 'portals', label: 'Portal Eksternal & Canva' },
+              ] as Array<{ id: AdminTab; label: string }>
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`border-b-2 py-3 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#8C5E3C] text-[#141413]'
+                      : 'border-transparent text-[#5C5A55] hover:text-[#141413]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1280px] px-5 py-8 md:px-8">
+        {feedback && (
+          <div
+            role="status"
+            className={`mb-6 flex items-center justify-between gap-4 border px-4 py-3 text-xs ${
+              feedback.type === 'success'
+                ? 'border-[#8C5E3C]/40 bg-[#FAF9F6] text-[#141413]'
+                : 'border-[#991B1B]/40 bg-[#FEF2F2] text-[#991B1B]'
+            }`}
+          >
+            <span>{feedback.text}</span>
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              className="text-xs underline cursor-pointer"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
+
+        {/* TAB 1: BOOKINGS */}
+        {activeTab === 'bookings' && (
+          <div className="space-y-6">
+            {/* Summary KPI Strip */}
+            <div className="grid grid-cols-2 gap-px border border-[#141413]/15 bg-[#141413]/15 md:grid-cols-4">
+              <div className="bg-[#FAF9F6] p-5">
+                <p className="text-xs text-[#5C5A55]">Menunggu Verifikasi</p>
+                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#8C5E3C]">
+                  {pendingCount}
+                </p>
+              </div>
+              <div className="bg-[#FAF9F6] p-5">
+                <p className="text-xs text-[#5C5A55]">Terkonfirmasi</p>
+                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#141413]">
+                  {confirmedCount}
+                </p>
+              </div>
+              <div className="bg-[#FAF9F6] p-5">
+                <p className="text-xs text-[#5C5A55]">Selesai Liputan</p>
+                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#141413]">
+                  {completedCount}
+                </p>
+              </div>
+              <div className="bg-[#FAF9F6] p-5">
+                <p className="text-xs text-[#5C5A55]">Tanggal Diblokir</p>
+                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#5C5A55]">
+                  {blockedCount}
+                </p>
+              </div>
+            </div>
+
+            {/* Filter & Block Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-[#141413]/15 bg-[#FAF9F6] p-4">
+              <div className="flex flex-wrap items-center gap-3 flex-1">
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari kode booking, nama klien, paket, atau kota..."
+                  aria-label="Cari booking"
+                  className="w-full sm:w-72 border border-[#141413]/20 bg-white px-3.5 py-2 text-xs text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
+                />
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as 'all' | BookingStatus)}
+                  aria-label="Filter status booking"
+                  className="border border-[#141413]/20 bg-white px-3 py-2 text-xs text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
+                >
+                  <option value="all">Semua Status</option>
+                  <option value="pending">Menunggu</option>
+                  <option value="confirmed">Terkonfirmasi</option>
+                  <option value="completed">Selesai</option>
+                  <option value="cancelled">Dibatalkan</option>
+                  <option value="blocked">Diblokir Manual</option>
+                </select>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowBlockForm((prev) => !prev)}
+                className="inline-flex items-center gap-2 border border-[#141413] bg-[#141413] px-4 py-2 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] hover:border-[#8C5E3C] cursor-pointer"
+              >
+                <CalendarX2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{showBlockForm ? 'Tutup Form Blokir' : 'Blokir Tanggal Manual'}</span>
+              </button>
+            </div>
+
+            {showBlockForm && (
+              <form
+                onSubmit={handleBlockDate}
+                className="grid gap-4 border border-[#8C5E3C]/40 bg-[#FAF9F6] p-5 sm:grid-cols-12 sm:items-end"
+              >
+                <div className="sm:col-span-3">
+                  <label htmlFor="block-date-input" className="block text-xs font-medium">
+                    Tanggal yang Diblokir
+                  </label>
+                  <input
+                    id="block-date-input"
+                    type="date"
+                    min={todayWib}
+                    value={blockDateInput}
+                    onChange={(e) => setBlockDateInput(e.target.value)}
+                    className="tabular-nums-mono mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-xs rounded-[2px]"
+                  />
+                </div>
+                <div className="sm:col-span-6">
+                  <label htmlFor="block-note-input" className="block text-xs font-medium">
+                    Alasan / Catatan Internal
+                  </label>
+                  <input
+                    id="block-note-input"
+                    type="text"
+                    value={blockNoteInput}
+                    onChange={(e) => setBlockNoteInput(e.target.value)}
+                    placeholder="Contoh: Jadwal libur tim / sesi privat"
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-xs rounded-[2px]"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <button
+                    type="submit"
+                    className="w-full bg-[#8C5E3C] px-4 py-2.5 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#734B2E] cursor-pointer"
+                  >
+                    Kunci Tanggal
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Bookings List */}
+            {loadingData ? (
+              <div className="border border-[#141413]/15 bg-[#FAF9F6] p-8 text-center text-xs text-[#5C5A55]">
+                Memuat daftar reservasi...
+              </div>
+            ) : filteredBookings.length === 0 ? (
+              <div className="border border-[#141413]/15 bg-[#FAF9F6] p-10 text-center text-sm text-[#5C5A55]">
+                Belum ada booking yang cocok dengan filter saat ini.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredBookings.map((item) => {
+                  const waDigits = sanitizeWhatsAppNumber(item.client_whatsapp);
+                  return (
+                    <article
+                      key={item.id}
+                      className="border border-[#141413]/15 bg-[#FAF9F6] p-5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#141413]/10 pb-4">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C5A55]">
+                            <span className="tabular-nums-mono font-medium text-[#141413]">
+                              {item.booking_code}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums-mono text-[#8C5E3C] font-medium">
+                              {formatIndonesianDate(item.booking_date)}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>{item.session_time}</span>
+                          </div>
+                          <h2 className="mt-1 font-editorial text-2xl font-normal text-[#141413]">
+                            {item.client_name}
+                            {item.partner_or_brand ? ` & ${item.partner_or_brand}` : ''}
+                          </h2>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#5C5A55]">
+                            <span>{item.package_name}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{item.event_location}</span>
+                            {item.client_instagram && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{item.client_instagram}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="border border-[#141413]/20 bg-white px-2.5 py-1 text-xs font-medium text-[#141413]">
+                            Status: {STATUS_LABELS[item.status]}
+                          </span>
+                          {waDigits && (
+                            <a
+                              href={`https://wa.me/${waDigits}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 border border-[#141413]/20 px-2.5 py-1 text-xs font-medium text-[#141413] hover:bg-[#EFECE4]"
+                            >
+                              <span>WhatsApp</span>
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-4 grid gap-4 md:grid-cols-12 md:items-end">
+                        <div className="md:col-span-5 text-xs text-[#5C5A55] space-y-1">
+                          {item.client_email && <p>Email: {item.client_email}</p>}
+                          {item.client_whatsapp && (
+                            <p className="tabular-nums-mono">WA: {item.client_whatsapp}</p>
+                          )}
+                          {item.notes && <p className="text-[#141413]">Catatan klien: {item.notes}</p>}
+                        </div>
+
+                        <div className="md:col-span-4 flex items-center gap-2">
+                          <input
+                            type="text"
+                            aria-label={`Catatan admin untuk ${item.booking_code}`}
+                            value={noteDrafts[item.id] ?? ''}
+                            onChange={(e) =>
+                              setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                            }
+                            placeholder="Catatan internal admin..."
+                            className="w-full border border-[#141413]/20 bg-white px-3 py-1.5 text-xs rounded-[2px]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveAdminNote(item.id)}
+                            className="border border-[#141413]/25 px-3 py-1.5 text-xs font-medium hover:bg-[#EFECE4] whitespace-nowrap cursor-pointer"
+                          >
+                            Simpan
+                          </button>
+                        </div>
+
+                        <div className="md:col-span-3 flex flex-wrap justify-start md:justify-end gap-2">
+                          {item.status === 'pending' && (
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(item.id, 'confirmed')}
+                              className="bg-[#141413] px-3 py-1.5 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] cursor-pointer"
+                            >
+                              Konfirmasi
+                            </button>
+                          )}
+                          {item.status === 'confirmed' && (
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(item.id, 'completed')}
+                              className="bg-[#8C5E3C] px-3 py-1.5 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#734B2E] cursor-pointer"
+                            >
+                              Tandai Selesai
+                            </button>
+                          )}
+                          {(item.status === 'pending' ||
+                            item.status === 'confirmed' ||
+                            item.status === 'blocked') && (
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(item.id, 'cancelled')}
+                              className="border border-[#991B1B]/35 px-3 py-1.5 text-xs font-medium text-[#991B1B] rounded-[2px] hover:bg-[#FEF2F2] cursor-pointer"
+                            >
+                              {item.status === 'blocked' ? 'Buka Blokir' : 'Batalkan'}
+                            </button>
+                          )}
+                          {item.status === 'cancelled' && (
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(item.id, 'pending')}
+                              className="border border-[#141413]/25 px-3 py-1.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+                            >
+                              Aktifkan Lagi
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: OPENING LAYOUT & SITE SETTINGS */}
+        {activeTab === 'appearance' && (
+          <form onSubmit={handleSaveSettingsForm} className="space-y-8">
+            {/* Opening Layout Preset Selector */}
+            <section className="border border-[#141413]/15 bg-[#FAF9F6] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141413]">
+                Preset Opening Layout (Hero Halaman Utama)
+              </h2>
+              <p className="mt-1 text-xs text-[#5C5A55]">
+                Pilih komposisi pembuka yang tampil saat klien pertama kali membuka situs.
+              </p>
+
+              <div className="mt-5 grid gap-4 md:grid-cols-3">
+                {HERO_PRESET_OPTIONS.map((preset) => {
+                  const selected = draftSettings.hero_preset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() =>
+                        setDraftSettings((prev) => ({ ...prev, hero_preset: preset.id }))
+                      }
+                      aria-pressed={selected}
+                      className={`flex flex-col justify-between border p-5 text-left transition-colors cursor-pointer ${
+                        selected
+                          ? 'border-[#8C5E3C] bg-[#EFECE4]/80'
+                          : 'border-[#141413]/15 bg-white hover:border-[#141413]/40'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="tabular-nums-mono text-xs uppercase text-[#8C5E3C]">
+                            {preset.id}
+                          </span>
+                          {selected && <Check className="h-4 w-4 text-[#8C5E3C]" />}
+                        </div>
+                        <h3 className="mt-2 font-editorial text-xl text-[#141413]">{preset.name}</h3>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#5C5A55]">
+                          {preset.description}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Copy & Images */}
+            <section className="border border-[#141413]/15 bg-[#FAF9F6] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141413]">
+                Teks Editorial &amp; Foto Hero
+              </h2>
+              <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="set-vendor-name" className="block text-xs font-medium">
+                    Nama Studio / Wordmark
+                  </label>
+                  <input
+                    id="set-vendor-name"
+                    type="text"
+                    value={draftSettings.vendor_name}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, vendor_name: e.target.value }))
+                    }
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="set-hero-eyebrow" className="block text-xs font-medium">
+                    Kicker / Eyebrow Hero
+                  </label>
+                  <input
+                    id="set-hero-eyebrow"
+                    type="text"
+                    value={draftSettings.hero_eyebrow}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, hero_eyebrow: e.target.value }))
+                    }
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="set-hero-headline" className="block text-xs font-medium">
+                    Judul Utama (Headline)
+                  </label>
+                  <input
+                    id="set-hero-headline"
+                    type="text"
+                    value={draftSettings.hero_headline}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, hero_headline: e.target.value }))
+                    }
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="set-hero-accent" className="block text-xs font-medium">
+                    Kata Sorotan (Italic Perunggu)
+                  </label>
+                  <input
+                    id="set-hero-accent"
+                    type="text"
+                    value={draftSettings.hero_accent_word}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, hero_accent_word: e.target.value }))
+                    }
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="set-studio-note" className="block text-xs font-medium">
+                    Catatan Lokasi Studio
+                  </label>
+                  <input
+                    id="set-studio-note"
+                    type="text"
+                    value={draftSettings.studio_note}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, studio_note: e.target.value }))
+                    }
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="set-hero-sub" className="block text-xs font-medium">
+                    Subjudul Deskriptif
+                  </label>
+                  <textarea
+                    id="set-hero-sub"
+                    rows={2}
+                    value={draftSettings.hero_subheadline}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, hero_subheadline: e.target.value }))
+                    }
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="set-cta-primary" className="block text-xs font-medium">
+                    Teks Tombol Utama
+                  </label>
+                  <input
+                    id="set-cta-primary"
+                    type="text"
+                    value={draftSettings.hero_primary_cta}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, hero_primary_cta: e.target.value }))
+                    }
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="set-cta-secondary" className="block text-xs font-medium">
+                    Teks Tombol Sekunder
+                  </label>
+                  <input
+                    id="set-cta-secondary"
+                    type="text"
+                    value={draftSettings.hero_secondary_cta}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, hero_secondary_cta: e.target.value }))
+                    }
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+              </div>
+
+              {/* Hero Image URLs + Preview */}
+              <div className="mt-6 grid gap-5 md:grid-cols-3 border-t border-[#141413]/12 pt-6">
+                {[
+                  { key: 'hero_image_main' as const, label: 'Foto Hero Utama' },
+                  { key: 'hero_image_secondary' as const, label: 'Foto Triptych 2' },
+                  { key: 'hero_image_tertiary' as const, label: 'Foto Triptych 3' },
+                ].map((field) => (
+                  <div key={field.key} className="space-y-2">
+                    <label htmlFor={`set-${field.key}`} className="block text-xs font-medium">
+                      {field.label}
+                    </label>
+                    <div className="h-36 overflow-hidden border border-[#141413]/15 bg-[#EFECE4]">
+                      <EditorialImage
+                        src={draftSettings[field.key]}
+                        alt={field.label}
+                        className="h-full"
+                      />
+                    </div>
+                    <input
+                      id={`set-${field.key}`}
+                      type="text"
+                      value={draftSettings[field.key]}
+                      onChange={(e) =>
+                        setDraftSettings((prev) => ({ ...prev, [field.key]: e.target.value }))
+                      }
+                      className="w-full border border-[#141413]/20 bg-white px-3 py-1.5 text-xs rounded-[2px]"
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Section Toggles & Contact */}
+            <section className="border border-[#141413]/15 bg-[#FAF9F6] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141413]">
+                Visibilitas Seksi &amp; Kontak Studio
+              </h2>
+              <div className="mt-4 flex flex-wrap gap-6">
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draftSettings.show_quick_hub}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, show_quick_hub: e.target.checked }))
+                    }
+                    className="h-4 w-4 accent-[#8C5E3C]"
+                  />
+                  <span>Tampilkan Quick Hub 4 Pilar</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draftSettings.show_pricelist_highlights}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({
+                        ...prev,
+                        show_pricelist_highlights: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 accent-[#8C5E3C]"
+                  />
+                  <span>Tampilkan Ringkasan Pricelist</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draftSettings.show_calendar_section}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({
+                        ...prev,
+                        show_calendar_section: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 accent-[#8C5E3C]"
+                  />
+                  <span>Tampilkan Kalender &amp; Booking di Beranda</span>
+                </label>
+              </div>
+
+              <div className="mt-6 grid gap-5 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="set-wa" className="block text-xs font-medium">
+                    WhatsApp Admin (awalan 62)
+                  </label>
+                  <input
+                    id="set-wa"
+                    type="text"
+                    value={draftSettings.admin_whatsapp}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, admin_whatsapp: e.target.value }))
+                    }
+                    className="tabular-nums-mono mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="set-email" className="block text-xs font-medium">
+                    Email Studio
+                  </label>
+                  <input
+                    id="set-email"
+                    type="email"
+                    value={draftSettings.admin_email}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, admin_email: e.target.value }))
+                    }
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="set-ig" className="block text-xs font-medium">
+                    Tautan Instagram
+                  </label>
+                  <input
+                    id="set-ig"
+                    type="url"
+                    value={draftSettings.instagram_url}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, instagram_url: e.target.value }))
+                    }
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label htmlFor="set-terms" className="block text-xs font-medium">
+                    Ketentuan Penguncian Jadwal
+                  </label>
+                  <input
+                    id="set-terms"
+                    type="text"
+                    value={draftSettings.booking_terms}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, booking_terms: e.target.value }))
+                    }
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="bg-[#141413] px-6 py-3 text-sm font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] disabled:opacity-50 cursor-pointer"
+              >
+                {savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan Situs'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* TAB 3: PACKAGES */}
+        {activeTab === 'packages' && (
+          <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+            <form
+              onSubmit={handleSavePackageForm}
+              className="lg:col-span-5 border border-[#141413]/15 bg-[#FAF9F6] p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-[#141413]/12 pb-3">
+                <h2 className="font-editorial text-2xl text-[#141413]">
+                  {editingPkgId ? 'Edit Paket' : 'Tambah Paket Baru'}
+                </h2>
+                {editingPkgId && (
+                  <button
+                    type="button"
+                    onClick={resetPkgForm}
+                    className="text-xs text-[#8C5E3C] underline cursor-pointer"
+                  >
+                    Batal Edit
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="pkg-name" className="block text-xs font-medium">
+                  Nama Paket *
+                </label>
+                <input
+                  id="pkg-name"
+                  type="text"
+                  value={pkgName}
+                  onChange={(e) => setPkgName(e.target.value)}
+                  placeholder="Contoh: Intimate Wedding Archive"
+                  className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="pkg-category" className="block text-xs font-medium">
+                    Kategori
+                  </label>
+                  <input
+                    id="pkg-category"
+                    type="text"
+                    value={pkgCategory}
+                    onChange={(e) => setPkgCategory(e.target.value)}
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pkg-duration" className="block text-xs font-medium">
+                    Durasi
+                  </label>
+                  <input
+                    id="pkg-duration"
+                    type="text"
+                    value={pkgDuration}
+                    onChange={(e) => setPkgDuration(e.target.value)}
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="pkg-price" className="block text-xs font-medium">
+                    Harga (IDR)
+                  </label>
+                  <input
+                    id="pkg-price"
+                    type="number"
+                    min={0}
+                    value={pkgPrice}
+                    onChange={(e) => setPkgPrice(e.target.value)}
+                    className="tabular-nums-mono mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pkg-order" className="block text-xs font-medium">
+                    Urutan Tampil
+                  </label>
+                  <input
+                    id="pkg-order"
+                    type="number"
+                    value={pkgSortOrder}
+                    onChange={(e) => setPkgSortOrder(e.target.value)}
+                    className="tabular-nums-mono mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="pkg-deliverables" className="block text-xs font-medium">
+                  Cakupan / Deliverables
+                </label>
+                <textarea
+                  id="pkg-deliverables"
+                  rows={3}
+                  value={pkgDeliverables}
+                  onChange={(e) => setPkgDeliverables(e.target.value)}
+                  placeholder="2 Fotografer, 300+ Foto Terkurasi, Galeri Online"
+                  className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pkgActive}
+                  onChange={(e) => setPkgActive(e.target.checked)}
+                  className="h-4 w-4 accent-[#8C5E3C]"
+                />
+                <span>Paket aktif (tampil di formulir booking klien)</span>
+              </label>
+
+              <button
+                type="submit"
+                className="inline-flex w-full items-center justify-center gap-2 bg-[#141413] px-5 py-2.5 text-sm font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] cursor-pointer"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{editingPkgId ? 'Perbarui Paket' : 'Tambah Paket'}</span>
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 border border-[#141413]/15 bg-[#FAF9F6] divide-y divide-[#141413]/12">
+              {packages.map((pkg) => (
+                <div key={pkg.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
+                  <div className="max-w-md">
+                    <div className="flex items-center gap-2 text-xs text-[#5C5A55]">
+                      <span className="tabular-nums-mono">#{pkg.sort_order}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{pkg.category}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{pkg.duration_label}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className={pkg.is_active ? 'text-[#8C5E3C]' : 'text-[#991B1B]'}>
+                        {pkg.is_active ? 'Aktif' : 'Nonaktif'}
+                      </span>
+                    </div>
+                    <h3 className="mt-1 font-editorial text-2xl text-[#141413]">{pkg.name}</h3>
+                    <p className="mt-1 text-xs text-[#5C5A55]">{pkg.deliverables}</p>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span className="tabular-nums-mono text-sm font-medium">
+                      {formatIdrCurrency(pkg.price_idr)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleEditPackage(pkg)}
+                      className="border border-[#141413]/20 px-3 py-1.5 text-xs font-medium hover:bg-[#EFECE4] cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePackage(pkg)}
+                      aria-label={`Hapus paket ${pkg.name}`}
+                      className="flex h-8 w-8 items-center justify-center border border-[#991B1B]/30 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: PORTAL INTEGRATIONS & CANVA */}
+        {activeTab === 'portals' && (
+          <form onSubmit={handleSaveSettingsForm} className="space-y-6">
+            <div className="border border-[#141413]/15 bg-[#FAF9F6] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141413]">
+                Integrasi Tautan Eksternal &amp; Canva Embed
+              </h2>
+              <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[#5C5A55]">
+                Satukan web portofolio, pricelist Canva, atau tautan sortir foto ke dalam navigasi{' '}
+                {settings.vendor_name}. Untuk pricelist Canva agar tampil mulus di dalam iframe,
+                gunakan tautan dari menu Share → More → Embed (/view?embed). Tautan{' '}
+                *.my.canva.site dan folder Google Drive otomatis terdeteksi agar memakai mode Kartu
+                Portal.
+              </p>
+
+              <div className="mt-6 space-y-6 divide-y divide-[#141413]/12">
+                {[
+                  {
+                    title: 'Portal Portofolio',
+                    urlKey: 'portfolio_url' as const,
+                    modeKey: 'portfolio_mode' as const,
+                    modes: ['embed', 'card'] as PortalMode[],
+                  },
+                  {
+                    title: 'Portal Pricelist (Canva / PDF Drive)',
+                    urlKey: 'pricelist_url' as const,
+                    modeKey: 'pricelist_mode' as const,
+                    modes: ['embed', 'card'] as PortalMode[],
+                  },
+                  {
+                    title: 'Portal Sortir Foto Klien',
+                    urlKey: 'photo_sorting_url' as const,
+                    modeKey: 'photo_sorting_mode' as const,
+                    modes: ['embed', 'card'] as PortalMode[],
+                  },
+                ].map((item) => {
+                  const analysis = normalizePortalUrl(draftSettings[item.urlKey]);
+                  return (
+                    <div key={item.urlKey} className="pt-5 first:pt-0 grid gap-4 md:grid-cols-12">
+                      <div className="md:col-span-7">
+                        <label htmlFor={`portal-${item.urlKey}`} className="block text-xs font-medium">
+                          {item.title}
+                        </label>
+                        <input
+                          id={`portal-${item.urlKey}`}
+                          type="url"
+                          value={draftSettings[item.urlKey]}
+                          onChange={(e) =>
+                            setDraftSettings((prev) => ({
+                              ...prev,
+                              [item.urlKey]: e.target.value,
+                            }))
+                          }
+                          placeholder="https://www.canva.com/design/.../view?embed"
+                          className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                        />
+                        {analysis.valid && analysis.embedUrl !== analysis.originalUrl && (
+                          <p className="mt-1.5 text-[11px] text-[#8C5E3C]">
+                            URL otomatis dinormalisasi ke: {analysis.embedUrl}
+                          </p>
+                        )}
+                        {analysis.warning && (
+                          <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-[#991B1B]">
+                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            <span>{analysis.warning}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="md:col-span-5">
+                        <label
+                          htmlFor={`portal-mode-${item.modeKey}`}
+                          className="block text-xs font-medium"
+                        >
+                          Mode Tampilan
+                        </label>
+                        <select
+                          id={`portal-mode-${item.modeKey}`}
+                          value={draftSettings[item.modeKey]}
+                          onChange={(e) =>
+                            setDraftSettings((prev) => ({
+                              ...prev,
+                              [item.modeKey]: e.target.value as PortalMode,
+                            }))
+                          }
+                          className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                        >
+                          <option value="embed">Smart Embed (Iframe di dalam web)</option>
+                          <option value="card">Kartu Portal Editorial + Tab Baru</option>
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* External Booking Mode */}
+                <div className="pt-5 grid gap-4 md:grid-cols-12">
+                  <div className="md:col-span-7">
+                    <label htmlFor="portal-ext-booking" className="block text-xs font-medium">
+                      Tautan Booking Eksternal (Opsional)
+                    </label>
+                    <input
+                      id="portal-ext-booking"
+                      type="url"
+                      value={draftSettings.external_booking_url}
+                      onChange={(e) =>
+                        setDraftSettings((prev) => ({
+                          ...prev,
+                          external_booking_url: e.target.value,
+                        }))
+                      }
+                      placeholder="Kosongkan untuk memakai formulir booking bawaan"
+                      className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                    />
+                  </div>
+                  <div className="md:col-span-5">
+                    <label htmlFor="portal-ext-booking-mode" className="block text-xs font-medium">
+                      Mode Halaman Booking
+                    </label>
+                    <select
+                      id="portal-ext-booking-mode"
+                      value={draftSettings.external_booking_mode}
+                      onChange={(e) =>
+                        setDraftSettings((prev) => ({
+                          ...prev,
+                          external_booking_mode: e.target.value as ExternalBookingMode,
+                        }))
+                      }
+                      className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2 text-sm rounded-[2px]"
+                    >
+                      <option value="native">Formulir &amp; Kalender Bawaan (Direkomendasikan)</option>
+                      <option value="embed">Smart Embed Eksternal</option>
+                      <option value="card">Kartu Portal Eksternal</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="bg-[#141413] px-6 py-3 text-sm font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] disabled:opacity-50 cursor-pointer"
+              >
+                {savingSettings ? 'Menyimpan...' : 'Simpan Konfigurasi Portal'}
+              </button>
+            </div>
+          </form>
+        )}
+      </main>
+    </div>
+  );
+}

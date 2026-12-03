@@ -1,0 +1,106 @@
+export type HeroPreset = 'split' | 'cover' | 'trio';
+export type PortalMode = 'embed' | 'card';
+export type ExternalBookingMode = 'native' | 'embed' | 'card';
+export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'blocked';
+
+export type AppRoute =
+  | 'home'
+  | 'portfolio'
+  | 'pricelist'
+  | 'booking'
+  | 'sorting'
+  | 'admin'
+  | 'admin-login';
+
+export interface SiteSettings {
+  id: number;
+  vendor_name: string;
+  hero_preset: HeroPreset;
+  hero_eyebrow: string;
+  hero_headline: string;
+  hero_accent_word: string;
+  hero_subheadline: string;
+  hero_primary_cta: string;
+  hero_secondary_cta: string;
+  hero_image_main: string;
+  hero_image_secondary: string;
+  hero_image_tertiary: string;
+  studio_note: string;
+  show_quick_hub: boolean;
+  show_calendar_section: boolean;
+  show_pricelist_highlights: boolean;
+  admin_whatsapp: string;
+  admin_email: string;
+  instagram_url: string;
+  portfolio_url: string;
+  portfolio_mode: PortalMode;
+  pricelist_url: string;
+  pricelist_mode: PortalMode;
+  external_booking_url: string;
+  external_booking_mode: ExternalBookingMode;
+  photo_sorting_url: string;
+  photo_sorting_mode: PortalMode;
+  booking_terms: string;
+  updated_at?: string;
+}
+
+export interface PhotographyPackage {
+  id: string;
+  name: string;
+  category: string;
+  duration_label: string;
+  price_idr: number;
+  deliverables: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at?: string;
+}
+
+export interface BookingRecord {
+  id: string;
+  booking_code: string;
+  booking_date: string; // YYYY-MM-DD pure date string
+  session_time: string;
+  package_id: string | null;
+  package_name: string;
+  client_name: string;
+  partner_or_brand: string;
+  client_whatsapp: string;
+  client_email: string;
+  client_instagram: string;
+  event_location: string;
+  notes: string;
+  admin_note: string;
+  status: BookingStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublicCalendarEntry {
+  booking_date: string;
+  status: 'pending' | 'confirmed' | 'blocked';
+}
+
+export interface BookingSubmissionInput {
+  booking_date: string;
+  session_time: string;
+  package_id: string | null;
+  package_name: string;
+  client_name: string;
+  partner_or_brand: string;
+  client_whatsapp: string;
+  client_email: string;
+  client_instagram: string;
+  event_location: string;
+  notes: string;
+}
+
+export interface BookingReceipt {
+  booking_code: string;
+  booking_date: string;
+  package_name: string;
+  status: BookingStatus;
+  client_name: string;
+  session_time: string;
+  event_location: string;
+}
