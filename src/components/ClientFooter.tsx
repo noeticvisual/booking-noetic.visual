@@ -10,6 +10,8 @@ interface ClientFooterProps {
 export function ClientFooter({ settings, onNavigate }: ClientFooterProps) {
   const waNumber = sanitizeWhatsAppNumber(settings.admin_whatsapp);
   const safeInstagram = isSafeHttpUrl(settings.instagram_url) ? settings.instagram_url : null;
+  const safeTiktok =
+    settings.tiktok_url && isSafeHttpUrl(settings.tiktok_url) ? settings.tiktok_url : null;
 
   return (
     <footer className="border-t border-[#141413]/15 bg-[#EFECE4]/60 text-[#141413]">
@@ -86,7 +88,7 @@ export function ClientFooter({ settings, onNavigate }: ClientFooterProps) {
                     rel="noopener noreferrer"
                     className="hover:text-[#8C5E3C]"
                   >
-                    WhatsApp Studio
+                    WhatsApp Studio (+{waNumber})
                   </a>
                 </li>
               )}
@@ -105,7 +107,19 @@ export function ClientFooter({ settings, onNavigate }: ClientFooterProps) {
                     rel="noopener noreferrer"
                     className="hover:text-[#8C5E3C]"
                   >
-                    Instagram
+                    Instagram (@noetic.visual)
+                  </a>
+                </li>
+              )}
+              {safeTiktok && (
+                <li>
+                  <a
+                    href={safeTiktok}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#8C5E3C]"
+                  >
+                    TikTok (@noetic.visual)
                   </a>
                 </li>
               )}

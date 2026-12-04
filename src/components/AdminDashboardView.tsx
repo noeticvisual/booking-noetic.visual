@@ -1,23 +1,27 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   CalendarX2,
   Check,
   ExternalLink,
+  ImagePlus,
   LogOut,
   Plus,
   Trash2,
   AlertTriangle,
 } from 'lucide-react';
+import { DEFAULT_SITE_SETTINGS } from '../data/defaultSeed';
 import {
   blockDateManually,
   deletePackage,
   getAdminBookings,
   getAllPackages,
+  getAllPortfolioPhotos,
   isSupabaseConfigured,
   savePackage,
   signOutAdmin,
   updateBooking,
   updateSiteSettings,
+  uploadStudioImageFromGallery,
 } from '../services/studioRepository';
 import type {
   BookingRecord,
@@ -25,23 +29,25 @@ import type {
   ExternalBookingMode,
   HeroPreset,
   PhotographyPackage,
+  PortfolioShowcaseItem,
   PortalMode,
   SiteSettings,
 } from '../types/studio';
 import { formatIdrCurrency, formatIndonesianDate, getTodayWibDateString } from '../utils/dates';
 import { normalizePortalUrl } from '../utils/urlNormalizer';
 import { sanitizeWhatsAppNumber } from '../utils/bookingValidation';
+import { AdminGalleryTab } from './AdminGalleryTab';
 import { EditorialImage } from './EditorialImage';
 
-type AdminTab = 'bookings' | 'appearance' | 'packages' | 'portals';
+type AdminTab = 'bookings' | 'gallery' | 'appearance' | 'packages' | 'portals';
 
 interface AdminDashboardViewProps {
   adminEmail: string;
   settings: SiteSettings;
   onSettingsUpdated: (next: SiteSettings) => void;
   onPackagesUpdated: () => Promise<void>;
+  onPortfolioUpdated: () => Promise<void>;
   onCalendarUpdated: () => Promise<void>;
-  onOpenPublicSite: () => void;
   onSignedOut: () => void;
 }
 
@@ -80,13 +86,14 @@ export function AdminDashboardView({
   settings,
   onSettingsUpdated,
   onPackagesUpdated,
+  onPortfolioUpdated,
   onCalendarUpdated,
-  onOpenPublicSite,
   onSignedOut,
 }: AdminDashboardViewProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('bookings');
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [packages, setPackages] = useState<PhotographyPackage[]>([]);
+  const [portfolioPhotos, setPortfolioPhotos] = useState<PortfolioShowcaseItem[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
@@ -103,13 +110,15 @@ export function AdminDashboardView({
   // Settings & Portal form state
   const [draftSettings, setDraftSettings] = useState<SiteSettings>(settings);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [uploadingHeroKey, setUploadingHeroKey] = useState<string | null>(null);
 
   // Package create/edit state
+  const [packageFilterCat, setPackageFilterCat] = useState<string>('Semua');
   const [editingPkgId, setEditingPkgId] = useState<string | null>(null);
   const [pkgName, setPkgName] = useState('');
-  const [pkgCategory, setPkgCategory] = useState('Wedding');
-  const [pkgDuration, setPkgDuration] = useState('8 Jam Liputan');
-  const [pkgPrice, setPkgPrice] = useState('5000000');
+  const [pkgCategory, setPkgCategory] = useState('Graduation');
+  const [pkgDuration, setPkgDuration] = useState('1 Jam Sesi');
+  const [pkgPrice, setPkgPrice] = useState('400000');
   const [pkgDeliverables, setPkgDeliverables] = useState('');
   const [pkgSortOrder, setPkgSortOrder] = useState('1');
   const [pkgActive, setPkgActive] = useState(true);
@@ -119,9 +128,14 @@ export function AdminDashboardView({
   const loadAdminData = async () => {
     setLoadingData(true);
     try {
-      const [bkList, pkgList] = await Promise.all([getAdminBookings(), getAllPackages()]);
+      const [bkList, pkgList, photoList] = await Promise.all([
+        getAdminBookings(),
+        getAllPackages(),
+        getAllPortfolioPhotos().catch(() => []),
+      ]);
       setBookings(bkList);
       setPackages(pkgList);
+      setPortfolioPhotos(photoList);
       const initialNotes: Record<string, string> = {};
       for (const b of bkList) {
         initialNotes[b.id] = b.admin_note ?? '';
@@ -210,6 +224,44 @@ export function AdminDashboardView({
       showToast('error', 'Gagal menyimpan pengaturan situs.');
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleUploadHeroPhotoFromGallery = async (
+    fieldKey: 'hero_image_main' | 'hero_image_secondary' | 'hero_image_tertiary',
+    e: ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadingHeroKey(fieldKey);
+    try {
+      const uploadedSrc = await uploadStudioImageFromGallery(file, 'hero');
+      const nextDraft = { ...draftSettings, [fieldKey]: uploadedSrc };
+      setDraftSettings(nextDraft);
+      const saved = await updateSiteSettings({ [fieldKey]: uploadedSrc });
+      onSettingsUpdated(saved);
+      showToast('success', 'Foto hero baru dari galeri berhasil diunggah dan disimpan permanen.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto hero.';
+      showToast('error', msg);
+    } finally {
+      setUploadingHeroKey(null);
+    }
+  };
+
+  const handleResetHeroPhoto = async (
+    fieldKey: 'hero_image_main' | 'hero_image_secondary' | 'hero_image_tertiary'
+  ) => {
+    const defaultVal = DEFAULT_SITE_SETTINGS[fieldKey];
+    setDraftSettings((prev) => ({ ...prev, [fieldKey]: defaultVal }));
+    try {
+      const saved = await updateSiteSettings({ [fieldKey]: defaultVal });
+      onSettingsUpdated(saved);
+      showToast('success', 'Foto hero dikembalikan ke foto bawaan studio.');
+    } catch {
+      showToast('error', 'Gagal mengembalikan foto bawaan.');
     }
   };
 
@@ -316,14 +368,15 @@ export function AdminDashboardView({
 
           <div className="flex items-center gap-3">
             <span className="hidden md:inline text-xs text-[#5C5A55]">{adminEmail}</span>
-            <button
-              type="button"
-              onClick={onOpenPublicSite}
-              className="inline-flex items-center gap-1.5 border border-[#141413]/20 px-3.5 py-2 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 border border-[#141413]/20 px-3.5 py-2 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4]"
             >
-              <span>Lihat Situs Publik</span>
+              <span>Buka Link Client</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            </a>
             <button
               type="button"
               onClick={handleSignOut}
@@ -341,6 +394,7 @@ export function AdminDashboardView({
             {(
               [
                 { id: 'bookings', label: 'Manajemen Booking' },
+                { id: 'gallery', label: 'Galeri & Foto Web' },
                 { id: 'appearance', label: 'Tampilan & Situs' },
                 { id: 'packages', label: 'Paket Fotografi' },
                 { id: 'portals', label: 'Portal Eksternal & Canva' },
@@ -429,7 +483,7 @@ export function AdminDashboardView({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari kode booking, nama klien, paket, atau kota..."
                   aria-label="Cari booking"
-                  className="w-full sm:w-72 border border-[#141413]/20 bg-white px-3.5 py-2 text-xs text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
+                  className="w-full sm:w-80 border border-[#141413]/20 bg-white px-3.5 py-2 text-xs text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
                 />
                 <select
                   value={statusFilter}
@@ -642,7 +696,17 @@ export function AdminDashboardView({
           </div>
         )}
 
-        {/* TAB 2: OPENING LAYOUT & SITE SETTINGS */}
+        {/* TAB 2: PERSONAL GALLERY & WEB PHOTOS */}
+        {activeTab === 'gallery' && (
+          <AdminGalleryTab
+            photos={portfolioPhotos}
+            onPhotosChange={setPortfolioPhotos}
+            onPortfolioUpdated={onPortfolioUpdated}
+            onNotify={showToast}
+          />
+        )}
+
+        {/* TAB 3: OPENING LAYOUT & SITE SETTINGS */}
         {activeTab === 'appearance' && (
           <form onSubmit={handleSaveSettingsForm} className="space-y-8">
             {/* Opening Layout Preset Selector */}
@@ -809,23 +873,45 @@ export function AdminDashboardView({
                 </div>
               </div>
 
-              {/* Hero Image URLs + Preview */}
+              {/* Hero Image Gallery Upload + URLs + Preview */}
               <div className="mt-6 grid gap-5 md:grid-cols-3 border-t border-[#141413]/12 pt-6">
                 {[
                   { key: 'hero_image_main' as const, label: 'Foto Hero Utama' },
                   { key: 'hero_image_secondary' as const, label: 'Foto Triptych 2' },
                   { key: 'hero_image_tertiary' as const, label: 'Foto Triptych 3' },
                 ].map((field) => (
-                  <div key={field.key} className="space-y-2">
+                  <div key={field.key} className="space-y-2.5">
                     <label htmlFor={`set-${field.key}`} className="block text-xs font-medium">
                       {field.label}
                     </label>
-                    <div className="h-36 overflow-hidden border border-[#141413]/15 bg-[#EFECE4]">
+                    <div className="h-40 overflow-hidden border border-[#141413]/15 bg-[#EFECE4]">
                       <EditorialImage
                         src={draftSettings[field.key]}
                         alt={field.label}
                         className="h-full"
                       />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex flex-1 items-center justify-center gap-1.5 border border-[#141413] bg-white px-3 py-1.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer">
+                        <ImagePlus className="h-3.5 w-3.5 text-[#8C5E3C]" aria-hidden="true" />
+                        <span>
+                          {uploadingHeroKey === field.key ? 'Mengunggah...' : 'Pilih dari Galeri'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/avif"
+                          disabled={uploadingHeroKey === field.key}
+                          onChange={(e) => handleUploadHeroPhotoFromGallery(field.key, e)}
+                          className="sr-only"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleResetHeroPhoto(field.key)}
+                        className="border border-[#141413]/20 px-2.5 py-1.5 text-xs text-[#5C5A55] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+                      >
+                        Default
+                      </button>
                     </div>
                     <input
                       id={`set-${field.key}`}
@@ -1084,47 +1170,70 @@ export function AdminDashboardView({
               </button>
             </form>
 
-            <div className="lg:col-span-7 border border-[#141413]/15 bg-[#FAF9F6] divide-y divide-[#141413]/12">
-              {packages.map((pkg) => (
-                <div key={pkg.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
-                  <div className="max-w-md">
-                    <div className="flex items-center gap-2 text-xs text-[#5C5A55]">
-                      <span className="tabular-nums-mono">#{pkg.sort_order}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{pkg.category}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{pkg.duration_label}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className={pkg.is_active ? 'text-[#8C5E3C]' : 'text-[#991B1B]'}>
-                        {pkg.is_active ? 'Aktif' : 'Nonaktif'}
-                      </span>
+            <div className="lg:col-span-7 border border-[#141413]/15 bg-[#FAF9F6]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/12 px-5 py-4">
+                <p className="text-xs font-medium text-[#141413]">
+                  Daftar Paket Studio ({packages.length})
+                </p>
+                <select
+                  aria-label="Filter kategori paket admin"
+                  value={packageFilterCat}
+                  onChange={(e) => setPackageFilterCat(e.target.value)}
+                  className="border border-[#141413]/20 bg-white px-3 py-1.5 text-xs rounded-[2px]"
+                >
+                  <option value="Semua">Semua Kategori</option>
+                  {Array.from(new Set(packages.map((p) => p.category))).map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="divide-y divide-[#141413]/12">
+                {(packageFilterCat === 'Semua'
+                  ? packages
+                  : packages.filter((p) => p.category === packageFilterCat)
+                ).map((pkg) => (
+                  <div key={pkg.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
+                    <div className="max-w-md">
+                      <div className="flex items-center gap-2 text-xs text-[#5C5A55]">
+                        <span className="tabular-nums-mono">#{pkg.sort_order}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{pkg.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{pkg.duration_label}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className={pkg.is_active ? 'text-[#8C5E3C]' : 'text-[#991B1B]'}>
+                          {pkg.is_active ? 'Aktif' : 'Nonaktif'}
+                        </span>
+                      </div>
+                      <h3 className="mt-1 font-editorial text-2xl text-[#141413]">{pkg.name}</h3>
+                      <p className="mt-1 text-xs text-[#5C5A55]">{pkg.deliverables}</p>
                     </div>
-                    <h3 className="mt-1 font-editorial text-2xl text-[#141413]">{pkg.name}</h3>
-                    <p className="mt-1 text-xs text-[#5C5A55]">{pkg.deliverables}</p>
-                  </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className="tabular-nums-mono text-sm font-medium">
-                      {formatIdrCurrency(pkg.price_idr)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleEditPackage(pkg)}
-                      className="border border-[#141413]/20 px-3 py-1.5 text-xs font-medium hover:bg-[#EFECE4] cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeletePackage(pkg)}
-                      aria-label={`Hapus paket ${pkg.name}`}
-                      className="flex h-8 w-8 items-center justify-center border border-[#991B1B]/30 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <span className="tabular-nums-mono text-sm font-medium">
+                        {formatIdrCurrency(pkg.price_idr)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleEditPackage(pkg)}
+                        className="border border-[#141413]/20 px-3 py-1.5 text-xs font-medium hover:bg-[#EFECE4] cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePackage(pkg)}
+                        aria-label={`Hapus paket ${pkg.name}`}
+                        className="flex h-8 w-8 items-center justify-center border border-[#991B1B]/30 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
         )}

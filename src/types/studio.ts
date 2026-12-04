@@ -3,6 +3,20 @@ export type PortalMode = 'embed' | 'card';
 export type ExternalBookingMode = 'native' | 'embed' | 'card';
 export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'blocked';
 
+export const SERVICE_CATEGORIES = [
+  'Graduation',
+  'Wedding',
+  'Prewedding',
+  'Candid Wedding',
+  'Self Potret',
+  'Couple Session',
+  'Event/Grup',
+  'Produk/Building',
+  'Editing Servises',
+] as const;
+
+export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+
 export type AppRoute =
   | 'home'
   | 'portfolio'
@@ -32,6 +46,7 @@ export interface SiteSettings {
   admin_whatsapp: string;
   admin_email: string;
   instagram_url: string;
+  tiktok_url?: string;
   portfolio_url: string;
   portfolio_mode: PortalMode;
   pricelist_url: string;
@@ -54,6 +69,20 @@ export interface PhotographyPackage {
   is_active: boolean;
   sort_order: number;
   created_at?: string;
+}
+
+export interface PortfolioShowcaseItem {
+  id: string;
+  category: ServiceCategory | string;
+  eyebrow: string;
+  title: string;
+  caption: string;
+  image_src: string;
+  image_alt: string;
+  sort_order?: number;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface BookingRecord {

@@ -8,18 +8,21 @@ import { EditorialHero } from './components/EditorialHero';
 import { PortalView } from './components/PortalView';
 import { PricelistHighlights } from './components/PricelistHighlights';
 import { StudioQuickHub } from './components/StudioQuickHub';
-import { DEFAULT_PACKAGES, DEFAULT_SITE_SETTINGS } from './data/defaultSeed';
+import { DEFAULT_PACKAGES, DEFAULT_SITE_SETTINGS, PORTFOLIO_SHOWCASE } from './data/defaultSeed';
 import {
   getActivePackages,
+  getActivePortfolioPhotos,
   getAdminSession,
   getPublicCalendar,
   getSiteSettings,
 } from './services/studioRepository';
-import type {
-  AppRoute,
-  PhotographyPackage,
-  PublicCalendarEntry,
-  SiteSettings,
+import {
+  SERVICE_CATEGORIES,
+  type AppRoute,
+  type PhotographyPackage,
+  type PortfolioShowcaseItem,
+  type PublicCalendarEntry,
+  type SiteSettings,
 } from './types/studio';
 import { getMonthRange, getTodayWibDateString, parseIsoDateParts } from './utils/dates';
 import { normalizePortalUrl } from './utils/urlNormalizer';
@@ -61,6 +64,12 @@ export default function App() {
   );
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [packages, setPackages] = useState<PhotographyPackage[]>(DEFAULT_PACKAGES);
+  const [portfolioPhotos, setPortfolioPhotos] = useState<PortfolioShowcaseItem[]>(
+    PORTFOLIO_SHOWCASE
+  );
+  const [selectedServiceCategory, setSelectedServiceCategory] = useState<string>(
+    SERVICE_CATEGORIES[0]
+  );
   const [selectedPackageId, setSelectedPackageId] = useState<string>(DEFAULT_PACKAGES[0]?.id ?? '');
 
   const todayWib = getTodayWibDateString();
@@ -103,12 +112,14 @@ export default function App() {
 
   const loadCorePublicData = useCallback(async () => {
     try {
-      const [loadedSettings, loadedPackages] = await Promise.all([
+      const [loadedSettings, loadedPackages, loadedPhotos] = await Promise.all([
         getSiteSettings(),
         getActivePackages(),
+        getActivePortfolioPhotos(),
       ]);
       setSettings(loadedSettings);
       setPackages(loadedPackages);
+      setPortfolioPhotos(loadedPhotos);
       setSelectedPackageId((prev) =>
         loadedPackages.some((p) => p.id === prev) ? prev : loadedPackages[0]?.id ?? 'custom'
       );
@@ -168,9 +179,22 @@ export default function App() {
     }
   };
 
-  const handleSelectPackageAndBook = (pkgId?: string) => {
+  const handleSelectPackageAndBook = (pkgId?: string, serviceCategory?: string) => {
+    if (serviceCategory) {
+      setSelectedServiceCategory(serviceCategory);
+      if (!pkgId) {
+        const firstMatching = packages.find((p) => p.category === serviceCategory);
+        if (firstMatching) {
+          setSelectedPackageId(firstMatching.id);
+        }
+      }
+    }
     if (pkgId) {
       setSelectedPackageId(pkgId);
+      const found = packages.find((p) => p.id === pkgId);
+      if (found) {
+        setSelectedServiceCategory(found.category);
+      }
     }
     if (route === 'home' && settings.show_calendar_section) {
       document.getElementById('booking-section')?.scrollIntoView({ behavior: 'smooth' });
@@ -179,7 +203,7 @@ export default function App() {
     }
   };
 
-  // Mode Admin Isolation: rendered completely separate from public navbar/footer
+  // Mode Admin Isolation: strictly rendered only on /admin and /admin/login, completely separated from Client routes
   if (route === 'admin' || route === 'admin-login') {
     if (!adminSession.checked) {
       return (
@@ -203,7 +227,6 @@ export default function App() {
               navigate('admin');
             });
           }}
-          onBackHome={() => navigate('home')}
         />
       );
     }
@@ -217,8 +240,11 @@ export default function App() {
           const active = await getActivePackages();
           setPackages(active);
         }}
+        onPortfolioUpdated={async () => {
+          const activePhotos = await getActivePortfolioPhotos();
+          setPortfolioPhotos(activePhotos);
+        }}
         onCalendarUpdated={loadCalendarMonth}
-        onOpenPublicSite={() => navigate('home')}
         onSignedOut={() => {
           setAdminSession({ checked: true, authenticated: false, email: '' });
           navigate('admin-login');
@@ -287,6 +313,8 @@ export default function App() {
         <BookingSection
           settings={settings}
           packages={packages}
+          selectedServiceCategory={selectedServiceCategory}
+          onChangeSelectedServiceCategory={setSelectedServiceCategory}
           selectedPackageId={selectedPackageId}
           onChangeSelectedPackageId={setSelectedPackageId}
           selectedDate={selectedDate}
@@ -336,7 +364,7 @@ export default function App() {
           {settings.show_pricelist_highlights && (
             <PricelistHighlights
               packages={packages}
-              onSelectPackage={(pkgId) => handleSelectPackageAndBook(pkgId)}
+              onSelectPackage={(pkgId, category) => handleSelectPackageAndBook(pkgId, category)}
               onOpenFullPricelist={() => navigate('pricelist')}
             />
           )}
@@ -345,6 +373,8 @@ export default function App() {
             <BookingSection
               settings={settings}
               packages={packages}
+              selectedServiceCategory={selectedServiceCategory}
+              onChangeSelectedServiceCategory={setSelectedServiceCategory}
               selectedPackageId={selectedPackageId}
               onChangeSelectedPackageId={setSelectedPackageId}
               selectedDate={selectedDate}
@@ -367,6 +397,7 @@ export default function App() {
           kind="portfolio"
           settings={settings}
           packages={packages}
+          portfolioPhotos={portfolioPhotos}
           onBookPackage={handleSelectPackageAndBook}
         />
       )}

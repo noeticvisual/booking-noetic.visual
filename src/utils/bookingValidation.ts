@@ -4,6 +4,7 @@ import { formatIndonesianDate, parseIsoDateParts } from './dates';
 export type BookingFieldErrors = Partial<
   Record<
     | 'booking_date'
+    | 'session_time'
     | 'client_name'
     | 'client_whatsapp'
     | 'client_email'
@@ -31,11 +32,15 @@ export function validateBookingInput(
 
   const parsedDate = parseIsoDateParts(input.booking_date);
   if (!parsedDate) {
-    errors.booking_date = 'Pilih tanggal pemotretan yang valid.';
+    errors.booking_date = 'Pilih tanggal sesi foto yang valid.';
   } else if (input.booking_date < todayWib) {
     errors.booking_date = 'Tanggal yang sudah lewat tidak dapat dipilih.';
   } else if (unavailableDates.has(input.booking_date)) {
     errors.booking_date = 'Tanggal ini sudah dipesan atau ditutup. Silakan pilih tanggal lain.';
+  }
+
+  if (!input.session_time.trim()) {
+    errors.session_time = 'Masukkan jam mulai sesi foto.';
   }
 
   if (input.client_name.trim().length < 2) {
@@ -44,16 +49,17 @@ export function validateBookingInput(
 
   const waDigits = sanitizeWhatsAppNumber(input.client_whatsapp);
   if (waDigits.length < 9 || waDigits.length > 16) {
-    errors.client_whatsapp = 'Masukkan nomor WhatsApp aktif (contoh: 081234567890).';
+    errors.client_whatsapp = 'Masukkan nomor WhatsApp aktif (contoh: 089504693849).';
   }
 
+  // Sesuai Google Form noetic.visual, Alamat Email bersifat opsional; validasi format hanya jika diisi.
   const email = input.client_email.trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    errors.client_email = 'Masukkan alamat email yang valid.';
+  if (email.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errors.client_email = 'Masukkan alamat email yang valid atau kosongkan jika tidak diperlukan.';
   }
 
   if (input.event_location.trim().length < 2) {
-    errors.event_location = 'Masukkan kota atau lokasi acara.';
+    errors.event_location = 'Masukkan lokasi atau kota pemotretan.';
   }
 
   return errors;
@@ -64,16 +70,17 @@ export function buildWhatsAppBookingUrl(
   receipt: BookingReceipt,
   vendorName = 'noetic.visual'
 ): string {
-  const target = sanitizeWhatsAppNumber(adminWhatsapp) || '6281234567890';
+  const target = sanitizeWhatsAppNumber(adminWhatsapp) || '6289504693849';
   const readableDate = formatIndonesianDate(receipt.booking_date);
   const lines = [
     `Halo tim ${vendorName},`,
     `Saya baru saja mengajukan booking dengan detail berikut:`,
     `Kode Booking: ${receipt.booking_code}`,
     `Nama: ${receipt.client_name}`,
-    `Tanggal: ${readableDate} (${receipt.session_time})`,
-    `Paket: ${receipt.package_name}`,
-    `Lokasi: ${receipt.event_location}`,
+    `Tanggal Sesi: ${readableDate}`,
+    `Jam Mulai: ${receipt.session_time}`,
+    `Layanan & Paket: ${receipt.package_name}`,
+    `Lokasi Foto: ${receipt.event_location}`,
     `Mohon konfirmasi ketersediaan dan langkah selanjutnya. Terima kasih.`,
   ];
   return `https://wa.me/${target}?text=${encodeURIComponent(lines.join('\n'))}`;

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import {
   hasLocalAdminSetup,
   isSupabaseConfigured,
@@ -10,10 +10,9 @@ import {
 interface AdminLoginViewProps {
   vendorName: string;
   onSuccess: () => void;
-  onBackHome: () => void;
 }
 
-export function AdminLoginView({ vendorName, onSuccess, onBackHome }: AdminLoginViewProps) {
+export function AdminLoginView({ vendorName, onSuccess }: AdminLoginViewProps) {
   const supabaseMode = isSupabaseConfigured();
   const [needsInitialSetup, setNeedsInitialSetup] = useState(
     !supabaseMode && !hasLocalAdminSetup()
@@ -67,21 +66,14 @@ export function AdminLoginView({ vendorName, onSuccess, onBackHome }: AdminLogin
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-[#F7F5F0] px-5 py-10">
+    <div className="flex min-h-screen flex-col justify-between bg-[#F7F5F0] px-5 py-12">
       <div className="mx-auto w-full max-w-[440px]">
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="inline-flex items-center gap-2 text-xs font-medium text-[#5C5A55] hover:text-[#141413] cursor-pointer"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Kembali ke situs publik</span>
-        </button>
+        <p className="font-editorial text-2xl font-medium text-[#141413]">{vendorName}</p>
 
-        <div className="mt-8 border border-[#141413]/15 bg-[#FAF9F6] p-6 sm:p-8">
+        <div className="mt-6 border border-[#141413]/15 bg-[#FAF9F6] p-6 sm:p-8">
           <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-[#8C5E3C]">
             <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Akses Studio Terbatas</span>
+            <span>Tautan Admin Studio</span>
           </div>
 
           <h1 className="mt-3 font-editorial text-3xl font-normal text-[#141413]">
@@ -90,10 +82,10 @@ export function AdminLoginView({ vendorName, onSuccess, onBackHome }: AdminLogin
 
           <p className="mt-2 text-xs leading-relaxed text-[#5C5A55]">
             {supabaseMode
-              ? 'Masuk menggunakan akun admin Supabase yang memiliki klaim role admin pada app_metadata.'
+              ? 'Portal internal khusus admin studio. Masuk dengan akun Supabase yang memiliki role admin pada app_metadata.'
               : needsInitialSetup
-              ? 'Mode pratinjau aktif (Supabase belum dihubungkan). Buat kredensial admin lokal Anda untuk mengelola booking dan tampilan situs.'
-              : 'Masuk menggunakan kredensial admin studio yang telah didaftarkan pada peramban ini.'}
+              ? 'Mode pratinjau aktif. Buat kredensial admin untuk mengelola booking, jadwal, dan pengaturan situs.'
+              : 'Portal internal khusus admin studio. Masuk menggunakan kredensial admin yang telah didaftarkan.'}
           </p>
 
           {error && (
@@ -116,7 +108,7 @@ export function AdminLoginView({ vendorName, onSuccess, onBackHome }: AdminLogin
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@noeticvisual.com"
+                placeholder="noeticvisual@gmail.com"
                 className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
               />
             </div>
@@ -175,7 +167,7 @@ export function AdminLoginView({ vendorName, onSuccess, onBackHome }: AdminLogin
       </div>
 
       <p className="mx-auto mt-8 text-center text-[11px] text-[#5C5A55]">
-        Rute administrasi terisolasi dari navigasi publik {vendorName}.
+        Tautan Admin terpisah dan terisolasi sepenuhnya dari halaman Client {vendorName}.
       </p>
     </div>
   );

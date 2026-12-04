@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Camera } from 'lucide-react';
+import { isSafeImageSource } from '../utils/imageMedia';
 
 interface EditorialImageProps {
   src: string;
@@ -16,7 +17,13 @@ export function EditorialImage({
 }: EditorialImageProps) {
   const [failed, setFailed] = useState(false);
 
-  if (!src || failed) {
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  const safeSrc = isSafeImageSource(src) ? src.trim() : '';
+
+  if (!safeSrc || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center gap-3 bg-[#EFECE4] border border-[#141413]/10 p-6 text-center ${aspectClassName} ${className}`}
@@ -31,7 +38,7 @@ export function EditorialImage({
 
   return (
     <img
-      src={src}
+      src={safeSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

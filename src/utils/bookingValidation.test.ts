@@ -7,7 +7,7 @@ import {
 } from './bookingValidation';
 
 test('sanitizeWhatsAppNumber normalizes Indonesian leading zero to 62', () => {
-  assert.equal(sanitizeWhatsAppNumber('0812-3456-7890'), '6281234567890');
+  assert.equal(sanitizeWhatsAppNumber('0895-0469-3849'), '6289504693849');
   assert.equal(sanitizeWhatsAppNumber('+62 812 9988 7766'), '6281299887766');
 });
 
@@ -16,9 +16,9 @@ test('validateBookingInput rejects past dates, booked dates, and invalid require
   const errs = validateBookingInput(
     {
       booking_date: '2026-12-01',
-      session_time: 'Full Day (Fleksibel)',
+      session_time: '',
       package_id: null,
-      package_name: 'Wedding',
+      package_name: 'Wedding — Gold Package',
       client_name: 'A',
       partner_or_brand: '',
       client_whatsapp: '123',
@@ -32,6 +32,7 @@ test('validateBookingInput rejects past dates, booked dates, and invalid require
   );
 
   assert.ok(errs.booking_date);
+  assert.ok(errs.session_time);
   assert.ok(errs.client_name);
   assert.ok(errs.client_whatsapp);
   assert.ok(errs.client_email);
@@ -40,15 +41,15 @@ test('validateBookingInput rejects past dates, booked dates, and invalid require
   const conflictErrs = validateBookingInput(
     {
       booking_date: '2026-12-20',
-      session_time: 'Full Day (Fleksibel)',
+      session_time: '09:00 WIB',
       package_id: null,
-      package_name: 'Wedding',
+      package_name: 'Wedding — Gold Package',
       client_name: 'Nadia Putri',
       partner_or_brand: 'Raka',
       client_whatsapp: '081234567890',
       client_email: 'nadia@example.com',
       client_instagram: '@nadiaputri',
-      event_location: 'Yogyakarta',
+      event_location: 'Batusangkar',
       notes: '',
     },
     '2026-12-03',
@@ -57,37 +58,56 @@ test('validateBookingInput rejects past dates, booked dates, and invalid require
   assert.ok(conflictErrs.booking_date?.includes('sudah dipesan'));
 });
 
-test('validateBookingInput accepts valid future available date', () => {
-  const errs = validateBookingInput(
+test('validateBookingInput allows optional empty email and rejects malformed non-empty email', () => {
+  const errsEmptyEmail = validateBookingInput(
     {
       booking_date: '2026-12-25',
-      session_time: 'Full Day (Fleksibel)',
+      session_time: '08:30 WIB',
       package_id: null,
-      package_name: 'Intimate Wedding Archive',
+      package_name: 'Graduation — Gold',
       client_name: 'Nadia Putri',
-      partner_or_brand: 'Raka',
-      client_whatsapp: '081234567890',
-      client_email: 'nadia@example.com',
+      partner_or_brand: '',
+      client_whatsapp: '089504693849',
+      client_email: '',
       client_instagram: '@nadiaputri',
-      event_location: 'Bandung',
-      notes: 'Outdoor garden',
+      event_location: 'UIN Mahmud Yunus Batusangkar',
+      notes: '',
     },
     '2026-12-03',
-    new Set(['2026-12-20'])
+    new Set()
   );
-  assert.deepEqual(errs, {});
+  assert.deepEqual(errsEmptyEmail, {});
+
+  const errsBadEmail = validateBookingInput(
+    {
+      booking_date: '2026-12-25',
+      session_time: '08:30 WIB',
+      package_id: null,
+      package_name: 'Graduation — Gold',
+      client_name: 'Nadia Putri',
+      partner_or_brand: '',
+      client_whatsapp: '089504693849',
+      client_email: 'not-an-email',
+      client_instagram: '',
+      event_location: 'Batusangkar',
+      notes: '',
+    },
+    '2026-12-03',
+    new Set()
+  );
+  assert.ok(errsBadEmail.client_email);
 });
 
 test('buildWhatsAppBookingUrl generates encoded wa.me message with booking code', () => {
-  const url = buildWhatsAppBookingUrl('081234567890', {
+  const url = buildWhatsAppBookingUrl('089504693849', {
     booking_code: 'NV-261225-A1B2',
     booking_date: '2026-12-25',
-    package_name: 'Intimate Wedding Archive',
+    package_name: 'Wedding — Gold Package',
     status: 'pending',
     client_name: 'Nadia Putri',
-    session_time: 'Full Day (Fleksibel)',
-    event_location: 'Bandung',
+    session_time: '09:00 WIB',
+    event_location: 'Batusangkar',
   });
-  assert.ok(url.startsWith('https://wa.me/6281234567890?text='));
+  assert.ok(url.startsWith('https://wa.me/6289504693849?text='));
   assert.ok(decodeURIComponent(url).includes('NV-261225-A1B2'));
 });

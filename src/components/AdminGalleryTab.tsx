@@ -1,0 +1,435 @@
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { ImagePlus, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  deletePortfolioPhoto,
+  savePortfolioPhoto,
+  uploadStudioImageFromGallery,
+} from '../services/studioRepository';
+import {
+  SERVICE_CATEGORIES,
+  type PortfolioShowcaseItem,
+} from '../types/studio';
+import { EditorialImage } from './EditorialImage';
+
+interface AdminGalleryTabProps {
+  photos: PortfolioShowcaseItem[];
+  onPhotosChange: (next: PortfolioShowcaseItem[]) => void;
+  onPortfolioUpdated: () => Promise<void>;
+  onNotify: (type: 'success' | 'error', text: string) => void;
+}
+
+export function AdminGalleryTab({
+  photos,
+  onPhotosChange,
+  onPortfolioUpdated,
+  onNotify,
+}: AdminGalleryTabProps) {
+  const [filterCat, setFilterCat] = useState<string>('Semua');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [category, setCategory] = useState<string>(SERVICE_CATEGORIES[0]);
+  const [eyebrow, setEyebrow] = useState('PERSONAL ARCHIVE');
+  const [title, setTitle] = useState('');
+  const [caption, setCaption] = useState('');
+  const [imageSrc, setImageSrc] = useState('');
+  const [sortOrder, setSortOrder] = useState(String(photos.length + 1));
+  const [isActive, setIsActive] = useState(true);
+
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [savingPhoto, setSavingPhoto] = useState(false);
+  const [replacingId, setReplacingId] = useState<string | null>(null);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setCategory(SERVICE_CATEGORIES[0]);
+    setEyebrow('PERSONAL ARCHIVE');
+    setTitle('');
+    setCaption('');
+    setImageSrc('');
+    setSortOrder(String(photos.length + 1));
+    setIsActive(true);
+  };
+
+  const handleEditItem = (item: PortfolioShowcaseItem) => {
+    setEditingId(item.id);
+    setCategory(item.category);
+    setEyebrow(item.eyebrow);
+    setTitle(item.title);
+    setCaption(item.caption);
+    setImageSrc(item.image_src);
+    setSortOrder(String(item.sort_order ?? 1));
+    setIsActive(item.is_active !== false);
+  };
+
+  const handleFileSelectedForForm = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadingFile(true);
+    try {
+      const storedUrl = await uploadStudioImageFromGallery(file, 'portfolio');
+      setImageSrc(storedUrl);
+      if (!title.trim()) {
+        const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+        setTitle(cleanName.slice(0, 60));
+      }
+      onNotify('success', 'Foto siap. Lengkapi judul lalu klik Simpan Foto ke Web.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal membaca foto dari galeri.';
+      onNotify('error', msg);
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const handleSaveForm = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!imageSrc.trim()) {
+      onNotify('error', 'Pilih foto dari galeri perangkat atau masukkan tautan foto terlebih dahulu.');
+      return;
+    }
+    if (!title.trim()) {
+      onNotify('error', 'Judul foto wajib diisi.');
+      return;
+    }
+
+    setSavingPhoto(true);
+    try {
+      const saved = await savePortfolioPhoto({
+        id: editingId ?? undefined,
+        category,
+        eyebrow: eyebrow.trim() || 'NOETIC ARCHIVE',
+        title: title.trim(),
+        caption: caption.trim(),
+        image_src: imageSrc.trim(),
+        image_alt: title.trim(),
+        sort_order: Number(sortOrder) || 0,
+        is_active: isActive,
+      });
+
+      const nextList = editingId
+        ? photos.map((p) => (p.id === saved.id ? saved : p))
+        : [saved, ...photos];
+      nextList.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+      onPhotosChange(nextList);
+      await onPortfolioUpdated();
+      resetForm();
+      onNotify('success', `Foto "${saved.title}" berhasil disimpan permanen ke web.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'INVALID_IMAGE_SOURCE') {
+        onNotify('error', 'Sumber foto tidak valid. Gunakan unggahan galeri atau URL https://.');
+      } else {
+        onNotify('error', 'Gagal menyimpan foto galeri.');
+      }
+    } finally {
+      setSavingPhoto(false);
+    }
+  };
+
+  const handleReplaceExistingPhoto = async (
+    item: PortfolioShowcaseItem,
+    e: ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setReplacingId(item.id);
+    try {
+      const newSrc = await uploadStudioImageFromGallery(file, 'portfolio');
+      const saved = await savePortfolioPhoto({
+        ...item,
+        image_src: newSrc,
+      });
+      onPhotosChange(photos.map((p) => (p.id === saved.id ? saved : p)));
+      await onPortfolioUpdated();
+      if (editingId === item.id) {
+        setImageSrc(newSrc);
+      }
+      onNotify('success', `Foto untuk "${saved.title}" berhasil diganti dan disimpan.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengganti foto.';
+      onNotify('error', msg);
+    } finally {
+      setReplacingId(null);
+    }
+  };
+
+  const handleDelete = async (item: PortfolioShowcaseItem) => {
+    try {
+      await deletePortfolioPhoto(item.id);
+      onPhotosChange(photos.filter((p) => p.id !== item.id));
+      await onPortfolioUpdated();
+      if (editingId === item.id) {
+        resetForm();
+      }
+      onNotify('success', `Foto "${item.title}" dihapus dari galeri.`);
+    } catch {
+      onNotify('error', 'Gagal menghapus foto.');
+    }
+  };
+
+  const visiblePhotos =
+    filterCat === 'Semua' ? photos : photos.filter((p) => p.category === filterCat);
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+      <form
+        onSubmit={handleSaveForm}
+        className="lg:col-span-5 border border-[#141413]/15 bg-[#FAF9F6] p-6 space-y-4"
+      >
+        <div className="flex items-center justify-between border-b border-[#141413]/12 pb-3">
+          <h2 className="font-editorial text-2xl text-[#141413]">
+            {editingId ? 'Edit Foto Galeri' : 'Tambah Foto dari Galeri'}
+          </h2>
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="text-xs text-[#8C5E3C] underline cursor-pointer"
+            >
+              Batal Edit
+            </button>
+          )}
+        </div>
+
+        {/* Direct Gallery Picker + Preview */}
+        <div className="space-y-2.5">
+          <div className="h-52 overflow-hidden border border-[#141413]/15 bg-[#EFECE4]">
+            {imageSrc ? (
+              <EditorialImage
+                src={imageSrc}
+                alt={title || 'Pratinjau foto yang dipilih'}
+                className="h-full"
+              />
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-xs text-[#5C5A55]">
+                <ImagePlus className="h-6 w-6 text-[#8C5E3C]" aria-hidden="true" />
+                <span>Belum ada foto dipilih. Pilih foto langsung dari galeri perangkat Anda.</span>
+              </div>
+            )}
+          </div>
+
+          <label
+            htmlFor="gallery-photo-file-input"
+            className="inline-flex w-full items-center justify-center gap-2 border border-[#141413] bg-white px-4 py-2.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+          >
+            <ImagePlus className="h-4 w-4 text-[#8C5E3C]" aria-hidden="true" />
+            <span>{uploadingFile ? 'Memproses foto...' : 'Pilih Foto dari Galeri Perangkat'}</span>
+            <input
+              id="gallery-photo-file-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              disabled={uploadingFile}
+              onChange={handleFileSelectedForForm}
+              className="sr-only"
+            />
+          </label>
+        </div>
+
+        <div>
+          <label htmlFor="gallery-photo-url-input" className="block text-xs font-medium">
+            Atau Tautan Foto HTTPS (Opsional)
+          </label>
+          <input
+            id="gallery-photo-url-input"
+            type="text"
+            value={imageSrc}
+            onChange={(e) => setImageSrc(e.target.value)}
+            placeholder="Terisi otomatis saat memilih dari galeri"
+            className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-xs rounded-[2px]"
+          />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="gallery-photo-category" className="block text-xs font-medium">
+              Kategori Layanan *
+            </label>
+            <select
+              id="gallery-photo-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+            >
+              {SERVICE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="gallery-photo-eyebrow" className="block text-xs font-medium">
+              Label Singkat (Eyebrow)
+            </label>
+            <input
+              id="gallery-photo-eyebrow"
+              type="text"
+              value={eyebrow}
+              onChange={(e) => setEyebrow(e.target.value)}
+              placeholder="Contoh: NV.GRADS"
+              className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="gallery-photo-title-input" className="block text-xs font-medium">
+            Judul Foto *
+          </label>
+          <input
+            id="gallery-photo-title-input"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Contoh: Sesi Wisuda Personal Batusangkar"
+            className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="gallery-photo-caption-input" className="block text-xs font-medium">
+            Keterangan Singkat
+          </label>
+          <textarea
+            id="gallery-photo-caption-input"
+            rows={2}
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            placeholder="Deskripsi singkat suasana atau konsep pemotretan."
+            className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+          />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 sm:items-center">
+          <div>
+            <label htmlFor="gallery-photo-order" className="block text-xs font-medium">
+              Urutan Tampil
+            </label>
+            <input
+              id="gallery-photo-order"
+              type="number"
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value)}
+              className="tabular-nums-mono mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+            />
+          </div>
+          <label className="mt-4 flex items-center gap-2 text-xs font-medium cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              className="h-4 w-4 accent-[#8C5E3C]"
+            />
+            <span>Tampilkan di Portofolio Client</span>
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          disabled={savingPhoto || uploadingFile}
+          className="inline-flex w-full items-center justify-center gap-2 bg-[#141413] px-5 py-3 text-sm font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] disabled:opacity-50 cursor-pointer"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>
+            {savingPhoto ? 'Menyimpan...' : editingId ? 'Perbarui Foto Galeri' : 'Simpan Foto ke Web'}
+          </span>
+        </button>
+      </form>
+
+      <div className="lg:col-span-7 border border-[#141413]/15 bg-[#FAF9F6]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/12 px-5 py-4">
+          <div>
+            <p className="text-xs font-medium text-[#141413]">
+              Foto Galeri Terpasang ({photos.length})
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#5C5A55]">
+              Foto tersimpan permanen di database web dan hanya berubah jika Anda mengganti atau
+              menghapusnya.
+            </p>
+          </div>
+          <select
+            aria-label="Filter kategori foto galeri admin"
+            value={filterCat}
+            onChange={(e) => setFilterCat(e.target.value)}
+            className="border border-[#141413]/20 bg-white px-3 py-1.5 text-xs rounded-[2px]"
+          >
+            <option value="Semua">Semua Kategori</option>
+            {Array.from(new Set([...SERVICE_CATEGORIES, ...photos.map((p) => p.category)])).map(
+              (cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              )
+            )}
+          </select>
+        </div>
+
+        {visiblePhotos.length === 0 ? (
+          <div className="p-10 text-center text-sm text-[#5C5A55]">
+            Belum ada foto tersimpan pada kategori ini. Tambahkan foto melalui formulir di samping.
+          </div>
+        ) : (
+          <div className="divide-y divide-[#141413]/12">
+            {visiblePhotos.map((item) => (
+              <div key={item.id} className="grid gap-4 p-5 sm:grid-cols-12 sm:items-center">
+                <div className="sm:col-span-3 h-28 overflow-hidden border border-[#141413]/15 bg-[#EFECE4]">
+                  <EditorialImage src={item.image_src} alt={item.title} className="h-full" />
+                </div>
+
+                <div className="sm:col-span-6">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5C5A55]">
+                    <span className="tabular-nums-mono">#{item.sort_order ?? 0}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#8C5E3C] font-medium">{item.category}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className={item.is_active !== false ? 'text-[#141413]' : 'text-[#991B1B]'}>
+                      {item.is_active !== false ? 'Aktif' : 'Disembunyikan'}
+                    </span>
+                  </div>
+                  <h3 className="mt-1 font-editorial text-xl text-[#141413]">{item.title}</h3>
+                  {item.caption && (
+                    <p className="mt-1 text-xs leading-relaxed text-[#5C5A55]">{item.caption}</p>
+                  )}
+                </div>
+
+                <div className="sm:col-span-3 flex flex-wrap sm:flex-col items-stretch gap-2">
+                  <label className="inline-flex items-center justify-center gap-1.5 border border-[#141413]/25 bg-white px-3 py-1.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer">
+                    <RefreshCw className="h-3 w-3 text-[#8C5E3C]" aria-hidden="true" />
+                    <span>{replacingId === item.id ? 'Mengunggah...' : 'Ganti Foto'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      disabled={replacingId === item.id}
+                      onChange={(e) => handleReplaceExistingPhoto(item, e)}
+                      className="sr-only"
+                    />
+                  </label>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleEditItem(item)}
+                      className="flex-1 border border-[#141413]/20 px-3 py-1.5 text-xs font-medium hover:bg-[#EFECE4] cursor-pointer"
+                    >
+                      Edit Teks
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(item)}
+                      aria-label={`Hapus foto ${item.title}`}
+                      className="flex h-8 w-8 items-center justify-center border border-[#991B1B]/30 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

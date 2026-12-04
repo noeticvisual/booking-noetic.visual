@@ -3,6 +3,7 @@ import {
   createDefaultSeedBookings,
   DEFAULT_PACKAGES,
   DEFAULT_SITE_SETTINGS,
+  PORTFOLIO_SHOWCASE,
 } from '../data/defaultSeed';
 import type {
   BookingRecord,
@@ -10,17 +11,31 @@ import type {
   BookingStatus,
   BookingSubmissionInput,
   PhotographyPackage,
+  PortfolioShowcaseItem,
   PublicCalendarEntry,
   SiteSettings,
 } from '../types/studio';
 import { getTodayWibDateString, parseIsoDateParts } from '../utils/dates';
+import { compressGalleryImageFile, isSafeImageSource } from '../utils/imageMedia';
+import { readMediaKv, writeMediaKv } from './mediaStore';
 
 const STORAGE_KEYS = {
-  settings: 'noetic_visual_site_settings_v1',
-  packages: 'noetic_visual_packages_v1',
-  bookings: 'noetic_visual_bookings_v1',
+  settings: 'noetic_visual_site_settings_v2',
+  packages: 'noetic_visual_packages_v2',
+  bookings: 'noetic_visual_bookings_v2',
   localAdmin: 'noetic_visual_local_admin_v1',
 };
+
+const MEDIA_KEYS = {
+  heroImages: 'hero_images_v1',
+  portfolioPhotos: 'portfolio_photos_v1',
+};
+
+interface HeroImagesRecord {
+  hero_image_main: string;
+  hero_image_secondary: string;
+  hero_image_tertiary: string;
+}
 
 const ACTIVE_CALENDAR_STATUSES = new Set<BookingStatus>(['pending', 'confirmed', 'blocked']);
 
@@ -121,11 +136,19 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       .eq('id', 1)
       .maybeSingle();
     if (error) throw error;
-    if (data) return data as SiteSettings;
+    if (data) return { ...DEFAULT_SITE_SETTINGS, ...(data as Partial<SiteSettings>) };
     return { ...DEFAULT_SITE_SETTINGS };
   }
 
-  return readJsonStorage<SiteSettings>(STORAGE_KEYS.settings, () => ({ ...DEFAULT_SITE_SETTINGS }));
+  const stored = readJsonStorage<SiteSettings>(STORAGE_KEYS.settings, () => ({
+    ...DEFAULT_SITE_SETTINGS,
+  }));
+  const heroOverrides = await readMediaKv<HeroImagesRecord>(MEDIA_KEYS.heroImages);
+  return {
+    ...DEFAULT_SITE_SETTINGS,
+    ...stored,
+    ...(heroOverrides ?? {}),
+  };
 }
 
 export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<SiteSettings> {
@@ -145,7 +168,7 @@ export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<
       .select('*')
       .single();
     if (error) throw error;
-    return data as SiteSettings;
+    return { ...DEFAULT_SITE_SETTINGS, ...(data as Partial<SiteSettings>) };
   }
 
   if (!memoryLocalAdminSession?.authenticated) {
@@ -158,8 +181,242 @@ export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<
     id: 1,
     updated_at: new Date().toISOString(),
   };
-  writeJsonStorage(STORAGE_KEYS.settings, next);
+
+  // Persist potentially large uploaded hero images in IndexedDB so localStorage never overflows
+  const heroRecord: HeroImagesRecord = {
+    hero_image_main: next.hero_image_main,
+    hero_image_secondary: next.hero_image_secondary,
+    hero_image_tertiary: next.hero_image_tertiary,
+  };
+  await writeMediaKv(MEDIA_KEYS.heroImages, heroRecord);
+
+  // Keep lightweight reference in localStorage (skip giant inline data URLs inside localStorage)
+  const lightSettings: SiteSettings = {
+    ...next,
+    hero_image_main: next.hero_image_main.startsWith('data:')
+      ? DEFAULT_SITE_SETTINGS.hero_image_main
+      : next.hero_image_main,
+    hero_image_secondary: next.hero_image_secondary.startsWith('data:')
+      ? DEFAULT_SITE_SETTINGS.hero_image_secondary
+      : next.hero_image_secondary,
+    hero_image_tertiary: next.hero_image_tertiary.startsWith('data:')
+      ? DEFAULT_SITE_SETTINGS.hero_image_tertiary
+      : next.hero_image_tertiary,
+  };
+  writeJsonStorage(STORAGE_KEYS.settings, lightSettings);
   return next;
+}
+
+export async function uploadStudioImageFromGallery(
+  file: File,
+  folder: 'hero' | 'portfolio'
+): Promise<string> {
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+  } else if (!memoryLocalAdminSession?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+
+  const compressed = await compressGalleryImageFile(file, {
+    maxDimension: folder === 'hero' ? 1600 : 1400,
+    quality: 0.84,
+  });
+
+  if (sb) {
+    const objectPath = `${folder}/${generateUuid()}.jpg`;
+    const { error: uploadError } = await sb.storage
+      .from('studio-media')
+      .upload(objectPath, compressed.blob, {
+        contentType: compressed.mimeType,
+        upsert: false,
+      });
+
+    if (!uploadError) {
+      const { data: publicData } = sb.storage.from('studio-media').getPublicUrl(objectPath);
+      if (publicData?.publicUrl) {
+        return publicData.publicUrl;
+      }
+    }
+    // Fallback to storing compressed raster image directly in PostgreSQL if Storage bucket isn't provisioned yet
+  }
+
+  return compressed.dataUrl;
+}
+
+export async function getActivePortfolioPhotos(): Promise<PortfolioShowcaseItem[]> {
+  const sb = getSupabase();
+  if (sb) {
+    const { data, error } = await sb
+      .from('portfolio_photos')
+      .select('*')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+    if (!error && data) {
+      return (data as PortfolioShowcaseItem[]).filter((item) => isSafeImageSource(item.image_src));
+    }
+    // Graceful fallback if table hasn't been created in older Supabase instances
+    if (error && (error.code === 'PGRST205' || error.code === '42P01')) {
+      return [...PORTFOLIO_SHOWCASE];
+    }
+    if (error) throw error;
+    return [...PORTFOLIO_SHOWCASE];
+  }
+
+  const stored = await readMediaKv<PortfolioShowcaseItem[]>(MEDIA_KEYS.portfolioPhotos);
+  if (!stored) {
+    await writeMediaKv(MEDIA_KEYS.portfolioPhotos, [...PORTFOLIO_SHOWCASE]);
+    return [...PORTFOLIO_SHOWCASE];
+  }
+  return stored
+    .filter((item) => item.is_active !== false && isSafeImageSource(item.image_src))
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+}
+
+export async function getAllPortfolioPhotos(): Promise<PortfolioShowcaseItem[]> {
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+    const { data, error } = await sb
+      .from('portfolio_photos')
+      .select('*')
+      .order('sort_order', { ascending: true });
+    if (error) {
+      if (error.code === 'PGRST205' || error.code === '42P01') {
+        throw new Error('PORTFOLIO_TABLE_MISSING');
+      }
+      throw error;
+    }
+    return (data ?? []) as PortfolioShowcaseItem[];
+  }
+
+  if (!memoryLocalAdminSession?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+
+  const stored = await readMediaKv<PortfolioShowcaseItem[]>(MEDIA_KEYS.portfolioPhotos);
+  if (!stored) {
+    const initial = [...PORTFOLIO_SHOWCASE];
+    await writeMediaKv(MEDIA_KEYS.portfolioPhotos, initial);
+    return initial;
+  }
+  return [...stored].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+}
+
+export async function savePortfolioPhoto(
+  item: Partial<PortfolioShowcaseItem> & { title: string; image_src: string }
+): Promise<PortfolioShowcaseItem> {
+  if (!isSafeImageSource(item.image_src)) {
+    throw new Error('INVALID_IMAGE_SOURCE');
+  }
+
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+    if (item.id) {
+      const { data, error } = await sb
+        .from('portfolio_photos')
+        .update({
+          category: item.category ?? 'Graduation',
+          eyebrow: item.eyebrow ?? 'NOETIC ARCHIVE',
+          title: item.title.trim(),
+          caption: item.caption ?? '',
+          image_src: item.image_src,
+          image_alt: item.image_alt ?? item.title.trim(),
+          sort_order: Number(item.sort_order ?? 0),
+          is_active: item.is_active ?? true,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', item.id)
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as PortfolioShowcaseItem;
+    }
+
+    const { data, error } = await sb
+      .from('portfolio_photos')
+      .insert({
+        category: item.category ?? 'Graduation',
+        eyebrow: item.eyebrow ?? 'NOETIC ARCHIVE',
+        title: item.title.trim(),
+        caption: item.caption ?? '',
+        image_src: item.image_src,
+        image_alt: item.image_alt ?? item.title.trim(),
+        sort_order: Number(item.sort_order ?? 0),
+        is_active: item.is_active ?? true,
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return data as PortfolioShowcaseItem;
+  }
+
+  if (!memoryLocalAdminSession?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+
+  const current = await getAllPortfolioPhotos();
+  const nowIso = new Date().toISOString();
+
+  if (item.id) {
+    const updated = current.map((existing) =>
+      existing.id === item.id
+        ? {
+            ...existing,
+            category: item.category ?? existing.category,
+            eyebrow: item.eyebrow ?? existing.eyebrow,
+            title: item.title.trim(),
+            caption: item.caption ?? existing.caption,
+            image_src: item.image_src,
+            image_alt: item.image_alt ?? item.title.trim(),
+            sort_order: Number(item.sort_order ?? existing.sort_order ?? 0),
+            is_active: item.is_active ?? existing.is_active ?? true,
+            updated_at: nowIso,
+          }
+        : existing
+    );
+    await writeMediaKv(MEDIA_KEYS.portfolioPhotos, updated);
+    const saved = updated.find((p) => p.id === item.id);
+    if (!saved) throw new Error('PHOTO_NOT_FOUND');
+    return saved;
+  }
+
+  const created: PortfolioShowcaseItem = {
+    id: `pf-${generateUuid()}`,
+    category: item.category ?? 'Graduation',
+    eyebrow: item.eyebrow?.trim() || 'NOETIC ARCHIVE',
+    title: item.title.trim(),
+    caption: item.caption?.trim() || '',
+    image_src: item.image_src,
+    image_alt: item.image_alt?.trim() || item.title.trim(),
+    sort_order: Number(item.sort_order ?? current.length + 1),
+    is_active: item.is_active ?? true,
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+  await writeMediaKv(MEDIA_KEYS.portfolioPhotos, [created, ...current]);
+  return created;
+}
+
+export async function deletePortfolioPhoto(id: string): Promise<void> {
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+    const { error } = await sb.from('portfolio_photos').delete().eq('id', id);
+    if (error) throw error;
+    return;
+  }
+
+  if (!memoryLocalAdminSession?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+
+  const current = await getAllPortfolioPhotos();
+  await writeMediaKv(
+    MEDIA_KEYS.portfolioPhotos,
+    current.filter((item) => item.id !== id)
+  );
 }
 
 export async function getActivePackages(): Promise<PhotographyPackage[]> {
@@ -383,7 +640,6 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
   if (
     !input.client_name.trim() ||
     !input.client_whatsapp.trim() ||
-    !input.client_email.trim() ||
     !input.event_location.trim()
   ) {
     throw new Error('MISSING_REQUIRED_FIELDS');

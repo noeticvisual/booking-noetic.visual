@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Check, Copy, ExternalLink } from 'lucide-react';
 import { submitBooking } from '../services/studioRepository';
-import type {
-  BookingReceipt,
-  PhotographyPackage,
-  PublicCalendarEntry,
-  SiteSettings,
+import {
+  SERVICE_CATEGORIES,
+  type BookingReceipt,
+  type PhotographyPackage,
+  type PublicCalendarEntry,
+  type SiteSettings,
 } from '../types/studio';
 import { formatIdrCurrency, formatIndonesianDate } from '../utils/dates';
 import {
@@ -13,11 +14,14 @@ import {
   validateBookingInput,
   type BookingFieldErrors,
 } from '../utils/bookingValidation';
+import { isSafeHttpUrl } from '../utils/urlNormalizer';
 import { AvailabilityCalendar } from './AvailabilityCalendar';
 
 interface BookingSectionProps {
   settings: SiteSettings;
   packages: PhotographyPackage[];
+  selectedServiceCategory: string;
+  onChangeSelectedServiceCategory: (category: string) => void;
   selectedPackageId: string;
   onChangeSelectedPackageId: (pkgId: string) => void;
   selectedDate: string;
@@ -32,16 +36,11 @@ interface BookingSectionProps {
   onBookingCreated: () => Promise<void>;
 }
 
-const SESSION_TIME_OPTIONS = [
-  'Full Day (Fleksibel)',
-  'Sesi Pagi (06:00 - 11:00)',
-  'Sesi Siang (11:00 - 16:00)',
-  'Sesi Sore / Golden Hour (15:00 - 18:30)',
-];
-
 export function BookingSection({
   settings,
   packages,
+  selectedServiceCategory,
+  onChangeSelectedServiceCategory,
   selectedPackageId,
   onChangeSelectedPackageId,
   selectedDate,
@@ -55,7 +54,7 @@ export function BookingSection({
   onNextMonth,
   onBookingCreated,
 }: BookingSectionProps) {
-  const [sessionTime, setSessionTime] = useState(SESSION_TIME_OPTIONS[0]);
+  const [sessionTime, setSessionTime] = useState('09:00');
   const [clientName, setClientName] = useState('');
   const [partnerOrBrand, setPartnerOrBrand] = useState('');
   const [clientWhatsapp, setClientWhatsapp] = useState('');
@@ -71,15 +70,44 @@ export function BookingSection({
 
   const unavailableSet = new Set(calendarEntries.map((e) => e.booking_date));
 
-  const selectedPackageObj = packages.find((p) => p.id === selectedPackageId) ?? null;
+  const categoryOptions = Array.from(
+    new Set([
+      ...SERVICE_CATEGORIES,
+      ...packages.map((p) => p.category).filter((c) => Boolean(c.trim())),
+    ])
+  );
+
+  const filteredPackages = packages.filter((p) => p.category === selectedServiceCategory);
+
+  useEffect(() => {
+    if (selectedPackageId === 'custom') return;
+    const belongsToCategory = filteredPackages.some((p) => p.id === selectedPackageId);
+    if (!belongsToCategory && filteredPackages.length > 0) {
+      onChangeSelectedPackageId(filteredPackages[0].id);
+    }
+  }, [selectedServiceCategory, selectedPackageId, filteredPackages, onChangeSelectedPackageId]);
+
+  const selectedPackageObj =
+    packages.find((p) => p.id === selectedPackageId) ?? filteredPackages[0] ?? null;
+
+  const formattedSessionTime = sessionTime.includes('WIB')
+    ? sessionTime
+    : `${sessionTime} WIB`;
+
+  const hasGoogleFormUrl = isSafeHttpUrl(settings.external_booking_url);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const resolvedPackageName =
+      selectedPackageId === 'custom' || !selectedPackageObj
+        ? `${selectedServiceCategory} — Custom Session`
+        : selectedPackageObj.name;
+
     const payload = {
       booking_date: selectedDate,
-      session_time: sessionTime,
-      package_id: selectedPackageObj ? selectedPackageObj.id : null,
-      package_name: selectedPackageObj ? selectedPackageObj.name : 'Custom Session',
+      session_time: formattedSessionTime,
+      package_id: selectedPackageId === 'custom' ? null : selectedPackageObj?.id ?? null,
+      package_name: resolvedPackageName,
       client_name: clientName,
       partner_or_brand: partnerOrBrand,
       client_whatsapp: clientWhatsapp,
@@ -151,17 +179,31 @@ export function BookingSection({
       className="scroll-mt-24 bg-[#F7F5F0]"
     >
       <div className="mx-auto max-w-[1200px] px-5 py-14 md:px-8 md:py-20">
-        <div className="max-w-2xl">
-          <p className="text-xs font-medium tracking-[0.14em] uppercase text-[#8C5E3C]">
-            Reservasi Jadwal
-          </p>
-          <h2 className="mt-2 font-editorial text-3xl font-normal text-[#141413] sm:text-4xl">
-            Cek tanggal kosong &amp; ajukan pemotretan
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-[#5C5A55]">
-            Pilih tanggal yang masih terbuka di kalender, lengkapi detail acara Anda, dan simpan kode
-            reservasi untuk verifikasi bersama tim studio.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="text-xs font-medium tracking-[0.14em] uppercase text-[#8C5E3C]">
+              NOETIC VISUAL — FORM BOOKING
+            </p>
+            <h2 className="mt-2 font-editorial text-3xl font-normal text-[#141413] sm:text-4xl">
+              Cek tanggal kosong &amp; ajukan pemotretan
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#5C5A55]">
+              Pilih tanggal yang masih terbuka di kalender, tentukan layanan dan paket yang sesuai,
+              lalu simpan kode reservasi Anda untuk konfirmasi bersama tim studio.
+            </p>
+          </div>
+
+          {hasGoogleFormUrl && (
+            <a
+              href={settings.external_booking_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 border border-[#141413]/25 px-4 py-2 text-xs font-medium text-[#141413] rounded-[2px] whitespace-nowrap hover:bg-[#EFECE4]"
+            >
+              <span>Buka Google Form Cadangan</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          )}
         </div>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
@@ -184,7 +226,7 @@ export function BookingSection({
 
             <div className="border border-[#141413]/12 bg-[#EFECE4]/70 p-5">
               <p className="text-xs font-medium uppercase tracking-wider text-[#141413]">
-                Ketentuan Penguncian Jadwal
+                Ketentuan Studio &amp; Jadwal
               </p>
               <p className="mt-2 text-xs leading-relaxed text-[#5C5A55]">{settings.booking_terms}</p>
             </div>
@@ -204,8 +246,9 @@ export function BookingSection({
                   Terima kasih, {receipt.client_name}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-[#5C5A55]">
-                  Jadwal Anda sementara ditandai sebagai <strong className="text-[#141413]">Menunggu Konfirmasi</strong>{' '}
-                  agar tidak terambil pemesan lain sambil menunggu verifikasi admin.
+                  Jadwal Anda sementara ditandai sebagai{' '}
+                  <strong className="text-[#141413]">Menunggu Konfirmasi</strong> agar tidak
+                  terambil pemesan lain sambil menunggu verifikasi admin.
                 </p>
 
                 <div className="mt-6 border border-[#141413]/15 bg-white p-5">
@@ -221,28 +264,32 @@ export function BookingSection({
                       onClick={handleCopyCode}
                       className="inline-flex items-center gap-2 border border-[#141413]/20 px-3.5 py-2 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
                     >
-                      {copiedCode ? <Check className="h-3.5 w-3.5 text-[#8C5E3C]" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedCode ? (
+                        <Check className="h-3.5 w-3.5 text-[#8C5E3C]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
                       <span>{copiedCode ? 'Tersalin' : 'Salin Kode'}</span>
                     </button>
                   </div>
 
                   <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                     <div>
-                      <dt className="text-xs text-[#5C5A55]">Tanggal</dt>
+                      <dt className="text-xs text-[#5C5A55]">Tanggal Sesi Foto</dt>
                       <dd className="mt-0.5 font-medium text-[#141413]">
                         {formatIndonesianDate(receipt.booking_date)}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-[#5C5A55]">Waktu Sesi</dt>
+                      <dt className="text-xs text-[#5C5A55]">Jam Mulai Sesi</dt>
                       <dd className="mt-0.5 font-medium text-[#141413]">{receipt.session_time}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-[#5C5A55]">Paket</dt>
+                      <dt className="text-xs text-[#5C5A55]">Layanan &amp; Paket</dt>
                       <dd className="mt-0.5 font-medium text-[#141413]">{receipt.package_name}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-[#5C5A55]">Lokasi</dt>
+                      <dt className="text-xs text-[#5C5A55]">Lokasi Foto</dt>
                       <dd className="mt-0.5 font-medium text-[#141413]">{receipt.event_location}</dd>
                     </div>
                   </dl>
@@ -297,7 +344,7 @@ export function BookingSection({
                       htmlFor="booking-date-input"
                       className="block text-xs font-medium text-[#141413]"
                     >
-                      Tanggal Pemotretan *
+                      Tanggal Sesi Foto *
                     </label>
                     <input
                       id="booking-date-input"
@@ -317,31 +364,58 @@ export function BookingSection({
 
                   <div>
                     <label
-                      htmlFor="session-time-select"
+                      htmlFor="session-time-input"
                       className="block text-xs font-medium text-[#141413]"
                     >
-                      Waktu Sesi
+                      Jam Mulai Sesi (WIB) *
+                    </label>
+                    <input
+                      id="session-time-input"
+                      type="time"
+                      value={sessionTime}
+                      onChange={(e) => {
+                        setSessionTime(e.target.value);
+                        setErrors((prev) => ({ ...prev, session_time: undefined }));
+                      }}
+                      className="tabular-nums-mono mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
+                    />
+                    {errors.session_time && (
+                      <p className="mt-1 text-xs text-[#991B1B]">{errors.session_time}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="service-category-select"
+                      className="block text-xs font-medium text-[#141413]"
+                    >
+                      Pilih Layanan *
                     </label>
                     <select
-                      id="session-time-select"
-                      value={sessionTime}
-                      onChange={(e) => setSessionTime(e.target.value)}
+                      id="service-category-select"
+                      value={selectedServiceCategory}
+                      onChange={(e) => {
+                        const nextCat = e.target.value;
+                        onChangeSelectedServiceCategory(nextCat);
+                        const firstPkg = packages.find((p) => p.category === nextCat);
+                        onChangeSelectedPackageId(firstPkg ? firstPkg.id : 'custom');
+                      }}
                       className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
                     >
-                      {SESSION_TIME_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
+                      {categoryOptions.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  <div className="sm:col-span-2">
+                  <div>
                     <label
                       htmlFor="package-select"
                       className="block text-xs font-medium text-[#141413]"
                     >
-                      Pilihan Paket
+                      Pilih Paket *
                     </label>
                     <select
                       id="package-select"
@@ -349,7 +423,7 @@ export function BookingSection({
                       onChange={(e) => onChangeSelectedPackageId(e.target.value)}
                       className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
                     >
-                      {packages.map((pkg) => (
+                      {filteredPackages.map((pkg) => (
                         <option key={pkg.id} value={pkg.id}>
                           {pkg.name} ({pkg.duration_label}) — {formatIdrCurrency(pkg.price_idr)}
                         </option>
@@ -363,13 +437,16 @@ export function BookingSection({
                       htmlFor="client-name-input"
                       className="block text-xs font-medium text-[#141413]"
                     >
-                      Nama Lengkap *
+                      Nama Lengkap Client *
                     </label>
                     <input
                       id="client-name-input"
                       type="text"
                       value={clientName}
-                      onChange={(e) => setClientName(e.target.value)}
+                      onChange={(e) => {
+                        setClientName(e.target.value);
+                        setErrors((prev) => ({ ...prev, client_name: undefined }));
+                      }}
                       placeholder="Contoh: Nadia Putri"
                       className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
                     />
@@ -380,34 +457,20 @@ export function BookingSection({
 
                   <div>
                     <label
-                      htmlFor="partner-brand-input"
-                      className="block text-xs font-medium text-[#141413]"
-                    >
-                      Nama Pasangan / Brand
-                    </label>
-                    <input
-                      id="partner-brand-input"
-                      type="text"
-                      value={partnerOrBrand}
-                      onChange={(e) => setPartnerOrBrand(e.target.value)}
-                      placeholder="Opsional"
-                      className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label
                       htmlFor="client-whatsapp-input"
                       className="block text-xs font-medium text-[#141413]"
                     >
-                      Nomor WhatsApp *
+                      Nomor WhatsApp Active *
                     </label>
                     <input
                       id="client-whatsapp-input"
                       type="tel"
                       value={clientWhatsapp}
-                      onChange={(e) => setClientWhatsapp(e.target.value)}
-                      placeholder="081234567890"
+                      onChange={(e) => {
+                        setClientWhatsapp(e.target.value);
+                        setErrors((prev) => ({ ...prev, client_whatsapp: undefined }));
+                      }}
+                      placeholder="089504693849"
                       className="tabular-nums-mono mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
                     />
                     {errors.client_whatsapp && (
@@ -420,14 +483,17 @@ export function BookingSection({
                       htmlFor="client-email-input"
                       className="block text-xs font-medium text-[#141413]"
                     >
-                      Alamat Email *
+                      Alamat Email (Opsional)
                     </label>
                     <input
                       id="client-email-input"
                       type="email"
                       value={clientEmail}
-                      onChange={(e) => setClientEmail(e.target.value)}
-                      placeholder="nama@email.com"
+                      onChange={(e) => {
+                        setClientEmail(e.target.value);
+                        setErrors((prev) => ({ ...prev, client_email: undefined }));
+                      }}
+                      placeholder="nama@email.com (boleh dikosongkan)"
                       className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
                     />
                     {errors.client_email && (
@@ -437,10 +503,50 @@ export function BookingSection({
 
                   <div>
                     <label
+                      htmlFor="event-location-input"
+                      className="block text-xs font-medium text-[#141413]"
+                    >
+                      Lokasi Foto *
+                    </label>
+                    <input
+                      id="event-location-input"
+                      type="text"
+                      value={eventLocation}
+                      onChange={(e) => {
+                        setEventLocation(e.target.value);
+                        setErrors((prev) => ({ ...prev, event_location: undefined }));
+                      }}
+                      placeholder="Contoh: Batusangkar / Padang / Bukittinggi"
+                      className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
+                    />
+                    {errors.event_location && (
+                      <p className="mt-1 text-xs text-[#991B1B]">{errors.event_location}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="partner-brand-input"
+                      className="block text-xs font-medium text-[#141413]"
+                    >
+                      Nama Pasangan / Kampus / Brand (Opsional)
+                    </label>
+                    <input
+                      id="partner-brand-input"
+                      type="text"
+                      value={partnerOrBrand}
+                      onChange={(e) => setPartnerOrBrand(e.target.value)}
+                      placeholder="Contoh: UIN Mahmud Yunus / Nama Pasangan"
+                      className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
                       htmlFor="client-instagram-input"
                       className="block text-xs font-medium text-[#141413]"
                     >
-                      Akun Instagram
+                      Akun Instagram (Opsional)
                     </label>
                     <input
                       id="client-instagram-input"
@@ -452,39 +558,19 @@ export function BookingSection({
                     />
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="event-location-input"
-                      className="block text-xs font-medium text-[#141413]"
-                    >
-                      Lokasi Acara / Kota *
-                    </label>
-                    <input
-                      id="event-location-input"
-                      type="text"
-                      value={eventLocation}
-                      onChange={(e) => setEventLocation(e.target.value)}
-                      placeholder="Contoh: Jakarta Selatan / Bali"
-                      className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
-                    />
-                    {errors.event_location && (
-                      <p className="mt-1 text-xs text-[#991B1B]">{errors.event_location}</p>
-                    )}
-                  </div>
-
                   <div className="sm:col-span-2">
                     <label
                       htmlFor="booking-notes-input"
                       className="block text-xs font-medium text-[#141413]"
                     >
-                      Catatan Konsep atau Kebutuhan Khusus
+                      Catatan Konsep atau Referensi Visual (Opsional)
                     </label>
                     <textarea
                       id="booking-notes-input"
                       rows={3}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Ceritakan gambaran singkat acara, venue, atau referensi visual Anda."
+                      placeholder="Ceritakan gambaran singkat acara, kostum, atau referensi visual Anda."
                       className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
                     />
                   </div>
@@ -492,7 +578,8 @@ export function BookingSection({
 
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#141413]/12 pt-5">
                   <p className="text-xs text-[#5C5A55]">
-                    Tanda * wajib diisi. Tidak ada tagihan otomatis saat mengirim formulir.
+                    Tanda * wajib diisi. Email bersifat opsional. Tidak ada tagihan otomatis saat
+                    mengirim formulir.
                   </p>
                   <button
                     type="submit"
