@@ -15,6 +15,7 @@ import {
   getAdminSession,
   getPublicCalendar,
   getSiteSettings,
+  subscribeToStudioChanges,
 } from './services/studioRepository';
 import {
   SERVICE_CATEGORIES,
@@ -119,6 +120,35 @@ export default function App() {
   useEffect(() => {
     void loadCalendarMonth();
   }, [loadCalendarMonth]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToStudioChanges({
+      includeAdminBookings: false,
+      onSync: (scope) => {
+        if (scope === 'bookings' || scope === 'all') {
+          void loadCalendarMonth();
+        }
+        if (scope === 'settings' || scope === 'packages' || scope === 'portfolio' || scope === 'all') {
+          void loadCorePublicData();
+        }
+      },
+    });
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void loadCorePublicData();
+        void loadCalendarMonth();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [loadCorePublicData, loadCalendarMonth]);
 
   useEffect(() => {
     if (route === 'admin' || route === 'admin-login') {

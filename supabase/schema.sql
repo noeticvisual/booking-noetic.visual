@@ -272,7 +272,7 @@ $$;
 REVOKE ALL ON FUNCTION public.submit_booking(DATE, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.submit_booking(DATE, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
 
--- 8. Tabel Foto Galeri Portofolio Personal (Persisten di PostgreSQL, hanya Admin yang dapat mengubah/menghapus)
+-- 8. Tabel Foto Galeri Portofolio Personal & Album Tambahan (Persisten di PostgreSQL, hanya Admin yang dapat mengubah/menghapus)
 CREATE TABLE IF NOT EXISTS public.portfolio_photos (
   id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   category TEXT NOT NULL DEFAULT 'Graduation',
@@ -281,11 +281,15 @@ CREATE TABLE IF NOT EXISTS public.portfolio_photos (
   caption TEXT NOT NULL DEFAULT '',
   image_src TEXT NOT NULL,
   image_alt TEXT NOT NULL DEFAULT '',
+  album_images JSONB NOT NULL DEFAULT '[]'::jsonb,
   sort_order INT NOT NULL DEFAULT 0,
   is_active BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.portfolio_photos
+  ADD COLUMN IF NOT EXISTS album_images JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 INSERT INTO public.portfolio_photos (category, eyebrow, title, caption, image_src, image_alt, sort_order)
 SELECT * FROM (
@@ -350,3 +354,19 @@ CREATE POLICY "Admin delete studio media"
   ON storage.objects FOR DELETE
   TO authenticated
   USING (bucket_id = 'studio-media' AND (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+
+-- 10. Aktifkan Sinkronisasi Realtime Client ↔ Admin di Supabase
+DO $$
+DECLARE
+  t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['bookings', 'packages', 'site_settings', 'portfolio_photos']
+  LOOP
+    BEGIN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', t);
+    EXCEPTION
+      WHEN duplicate_object THEN NULL;
+      WHEN undefined_object THEN NULL;
+    END;
+  END LOOP;
+END $$;

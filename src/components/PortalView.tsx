@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, ExternalLink } from 'lucide-react';
+import { ArrowRight, ExternalLink, Images } from 'lucide-react';
 import {
   PORTAL_STUDIO_COVER_IMAGE,
   PORTFOLIO_EDITORIAL,
@@ -15,6 +15,7 @@ import {
 import { formatIdrCurrency } from '../utils/dates';
 import { normalizePortalUrl } from '../utils/urlNormalizer';
 import { EditorialImage } from './EditorialImage';
+import { PortfolioAlbumModal } from './PortfolioAlbumModal';
 
 interface PortalViewProps {
   kind: 'portfolio' | 'pricelist' | 'sorting';
@@ -62,6 +63,7 @@ export function PortalView({
   const meta = PORTAL_META[kind];
   const [portfolioFilter, setPortfolioFilter] = useState<'Semua' | ServiceCategory>('Semua');
   const [pricelistCategory, setPricelistCategory] = useState<'Semua' | string>('Graduation');
+  const [activeAlbumItem, setActiveAlbumItem] = useState<PortfolioShowcaseItem | null>(null);
 
   let rawUrl = '';
   let configuredMode: PortalMode = 'card';
@@ -214,46 +216,67 @@ export function PortalView({
                     </div>
                   ) : (
                     <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                      {visibleShowcase.map((item) => (
-                        <article
-                          key={item.id}
-                          className="flex flex-col justify-between border border-[#141413]/15 bg-[#FAF9F6]"
-                        >
-                          <div>
-                            <div className="h-72 overflow-hidden bg-[#EFECE4]">
-                              <EditorialImage
-                                src={item.image_src}
-                                alt={item.image_alt || item.title}
-                                className="h-full"
-                              />
+                      {visibleShowcase.map((item) => {
+                        const totalPhotos = 1 + (item.album_images?.length ?? 0);
+                        return (
+                          <article
+                            key={item.id}
+                            className="flex flex-col justify-between border border-[#141413]/15 bg-[#FAF9F6]"
+                          >
+                            <div>
+                              <button
+                                type="button"
+                                onClick={() => setActiveAlbumItem(item)}
+                                aria-label={`Buka album ${item.title}`}
+                                className="group relative block h-72 w-full overflow-hidden bg-[#EFECE4] text-left cursor-pointer"
+                              >
+                                <EditorialImage
+                                  src={item.image_src}
+                                  alt={item.image_alt || item.title}
+                                  className="h-full transition-transform duration-300 group-hover:scale-[1.02]"
+                                />
+                                {totalPhotos > 1 && (
+                                  <span className="tabular-nums-mono absolute right-3 bottom-3 inline-flex items-center gap-1.5 bg-[#141413]/85 px-2.5 py-1 text-[11px] font-medium text-[#F7F5F0] rounded-[2px]">
+                                    <Images className="h-3 w-3 text-[#E3C1A3]" aria-hidden="true" />
+                                    <span>{totalPhotos} Foto Album</span>
+                                  </span>
+                                )}
+                              </button>
+                              <div className="p-5">
+                                <p className="text-[11px] font-medium tracking-[0.12em] uppercase text-[#8C5E3C]">
+                                  {item.eyebrow}
+                                </p>
+                                <h3 className="mt-1.5 font-editorial text-2xl font-normal text-[#141413]">
+                                  {item.title}
+                                </h3>
+                                <p className="mt-2 text-xs leading-relaxed text-[#5C5A55]">
+                                  {item.caption}
+                                </p>
+                              </div>
                             </div>
-                            <div className="p-5">
-                              <p className="text-[11px] font-medium tracking-[0.12em] uppercase text-[#8C5E3C]">
-                                {item.eyebrow}
-                              </p>
-                              <h3 className="mt-1.5 font-editorial text-2xl font-normal text-[#141413]">
-                                {item.title}
-                              </h3>
-                              <p className="mt-2 text-xs leading-relaxed text-[#5C5A55]">
-                                {item.caption}
-                              </p>
-                            </div>
-                          </div>
 
-                          <div className="flex items-center justify-between border-t border-[#141413]/10 px-5 py-3.5">
-                            <span className="text-xs font-medium text-[#5C5A55]">
-                              Layanan: {item.category}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => onBookPackage(undefined, item.category)}
-                              className="text-xs font-medium text-[#141413] underline decoration-[#8C5E3C] underline-offset-4 hover:text-[#8C5E3C] cursor-pointer"
-                            >
-                              Booking Layanan →
-                            </button>
-                          </div>
-                        </article>
-                      ))}
+                            <div className="flex items-center justify-between gap-2 border-t border-[#141413]/10 px-5 py-3.5">
+                              <button
+                                type="button"
+                                onClick={() => setActiveAlbumItem(item)}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C5A55] hover:text-[#141413] cursor-pointer"
+                              >
+                                <Images className="h-3.5 w-3.5 text-[#8C5E3C]" aria-hidden="true" />
+                                <span>
+                                  {totalPhotos > 1 ? `Lihat Album (${totalPhotos})` : 'Perbesar Foto'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onBookPackage(undefined, item.category)}
+                                className="text-xs font-medium text-[#141413] underline decoration-[#8C5E3C] underline-offset-4 hover:text-[#8C5E3C] cursor-pointer"
+                              >
+                                Booking Layanan →
+                              </button>
+                            </div>
+                          </article>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -465,6 +488,14 @@ export function PortalView({
           </div>
         )}
       </div>
+
+      {activeAlbumItem && (
+        <PortfolioAlbumModal
+          item={activeAlbumItem}
+          onClose={() => setActiveAlbumItem(null)}
+          onBookService={(cat) => onBookPackage(undefined, cat)}
+        />
+      )}
     </main>
   );
 }

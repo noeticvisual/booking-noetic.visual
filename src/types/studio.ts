@@ -79,6 +79,7 @@ export interface PortfolioShowcaseItem {
   caption: string;
   image_src: string;
   image_alt: string;
+  album_images?: string[];
   sort_order?: number;
   is_active?: boolean;
   created_at?: string;

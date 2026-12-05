@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Lock } from 'lucide-react';
 import {
+  getRememberedAdminEmail,
   hasLocalAdminSetup,
   isSupabaseConfigured,
   setupLocalAdmin,
@@ -18,9 +19,10 @@ export function AdminLoginView({ vendorName, onSuccess }: AdminLoginViewProps) {
     !supabaseMode && !hasLocalAdminSetup()
   );
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => getRememberedAdminEmail());
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [rememberSession, setRememberSession] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,9 +49,9 @@ export function AdminLoginView({ vendorName, onSuccess }: AdminLoginViewProps) {
     setSubmitting(true);
     try {
       if (needsInitialSetup) {
-        await setupLocalAdmin(email, password);
+        await setupLocalAdmin(email, password, rememberSession);
       } else {
-        await signInAdmin(email, password);
+        await signInAdmin(email, password, rememberSession);
       }
       onSuccess();
     } catch (err) {
@@ -82,9 +84,9 @@ export function AdminLoginView({ vendorName, onSuccess }: AdminLoginViewProps) {
 
           <p className="mt-2 text-xs leading-relaxed text-[#5C5A55]">
             {supabaseMode
-              ? 'Portal internal khusus admin studio. Masuk dengan akun Supabase yang memiliki role admin pada app_metadata.'
+              ? 'Portal internal khusus admin studio. Cukup masuk satu kali; sesi Anda tetap tersimpan di perangkat ini hingga Anda menekan Keluar.'
               : needsInitialSetup
-              ? 'Mode pratinjau aktif. Buat kredensial admin untuk mengelola booking, jadwal, dan pengaturan situs.'
+              ? 'Buat kredensial admin satu kali untuk mengelola booking, jadwal, galeri foto, dan tautan klien.'
               : 'Portal internal khusus admin studio. Masuk menggunakan kredensial admin yang telah didaftarkan.'}
           </p>
 
@@ -104,8 +106,9 @@ export function AdminLoginView({ vendorName, onSuccess }: AdminLoginViewProps) {
               </label>
               <input
                 id="admin-email-input"
+                name="username"
                 type="email"
-                autoComplete="email"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="noeticvisual@gmail.com"
@@ -122,6 +125,7 @@ export function AdminLoginView({ vendorName, onSuccess }: AdminLoginViewProps) {
               </label>
               <input
                 id="admin-password-input"
+                name="password"
                 type="password"
                 autoComplete={needsInitialSetup ? 'new-password' : 'current-password'}
                 value={password}
@@ -141,6 +145,7 @@ export function AdminLoginView({ vendorName, onSuccess }: AdminLoginViewProps) {
                 </label>
                 <input
                   id="admin-confirm-password-input"
+                  name="confirm-password"
                   type="password"
                   autoComplete="new-password"
                   value={confirmPassword}
@@ -150,6 +155,16 @@ export function AdminLoginView({ vendorName, onSuccess }: AdminLoginViewProps) {
                 />
               </div>
             )}
+
+            <label className="flex items-center gap-2 text-xs text-[#5C5A55] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={rememberSession}
+                onChange={(e) => setRememberSession(e.target.checked)}
+                className="h-4 w-4 accent-[#8C5E3C]"
+              />
+              <span>Ingat info login &amp; tetap masuk (cukup login sekali)</span>
+            </label>
 
             <button
               type="submit"

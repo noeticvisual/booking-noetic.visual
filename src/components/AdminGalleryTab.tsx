@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { ImagePlus, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ImagePlus, Images, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import {
   deletePortfolioPhoto,
   savePortfolioPhoto,
@@ -31,12 +31,15 @@ export function AdminGalleryTab({
   const [title, setTitle] = useState('');
   const [caption, setCaption] = useState('');
   const [imageSrc, setImageSrc] = useState('');
+  const [albumImages, setAlbumImages] = useState<string[]>([]);
   const [sortOrder, setSortOrder] = useState(String(photos.length + 1));
   const [isActive, setIsActive] = useState(true);
 
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [uploadingAlbum, setUploadingAlbum] = useState(false);
   const [savingPhoto, setSavingPhoto] = useState(false);
   const [replacingId, setReplacingId] = useState<string | null>(null);
+  const [addingAlbumId, setAddingAlbumId] = useState<string | null>(null);
 
   const resetForm = () => {
     setEditingId(null);
@@ -45,6 +48,7 @@ export function AdminGalleryTab({
     setTitle('');
     setCaption('');
     setImageSrc('');
+    setAlbumImages([]);
     setSortOrder(String(photos.length + 1));
     setIsActive(true);
   };
@@ -56,6 +60,7 @@ export function AdminGalleryTab({
     setTitle(item.title);
     setCaption(item.caption);
     setImageSrc(item.image_src);
+    setAlbumImages(item.album_images ?? []);
     setSortOrder(String(item.sort_order ?? 1));
     setIsActive(item.is_active !== false);
   };
@@ -73,7 +78,7 @@ export function AdminGalleryTab({
         const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
         setTitle(cleanName.slice(0, 60));
       }
-      onNotify('success', 'Foto siap. Lengkapi judul lalu klik Simpan Foto ke Web.');
+      onNotify('success', 'Foto sampul siap. Tambahkan foto album jika perlu lalu klik Simpan.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal membaca foto dari galeri.';
       onNotify('error', msg);
@@ -82,14 +87,43 @@ export function AdminGalleryTab({
     }
   };
 
+  const handleAlbumFilesSelectedForForm = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    setUploadingAlbum(true);
+    try {
+      const uploaded: string[] = [];
+      for (const file of files) {
+        const url = await uploadStudioImageFromGallery(file, 'portfolio');
+        uploaded.push(url);
+      }
+      setAlbumImages((prev) => [...prev, ...uploaded]);
+      onNotify(
+        'success',
+        `${uploaded.length} foto tambahan siap di album. Klik Simpan untuk menyimpan permanen.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto album.';
+      onNotify('error', msg);
+    } finally {
+      setUploadingAlbum(false);
+    }
+  };
+
+  const handleRemoveFormAlbumPhoto = (indexToRemove: number) => {
+    setAlbumImages((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
   const handleSaveForm = async (e: FormEvent) => {
     e.preventDefault();
     if (!imageSrc.trim()) {
-      onNotify('error', 'Pilih foto dari galeri perangkat atau masukkan tautan foto terlebih dahulu.');
+      onNotify('error', 'Pilih foto sampul dari galeri perangkat terlebih dahulu.');
       return;
     }
     if (!title.trim()) {
-      onNotify('error', 'Judul foto wajib diisi.');
+      onNotify('error', 'Judul portofolio wajib diisi.');
       return;
     }
 
@@ -103,6 +137,7 @@ export function AdminGalleryTab({
         caption: caption.trim(),
         image_src: imageSrc.trim(),
         image_alt: title.trim(),
+        album_images: albumImages,
         sort_order: Number(sortOrder) || 0,
         is_active: isActive,
       });
@@ -114,7 +149,10 @@ export function AdminGalleryTab({
       onPhotosChange(nextList);
       await onPortfolioUpdated();
       resetForm();
-      onNotify('success', `Foto "${saved.title}" berhasil disimpan permanen ke web.`);
+      onNotify(
+        'success',
+        `Portofolio "${saved.title}" (${(saved.album_images ?? []).length + 1} foto) berhasil disimpan permanen.`
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg === 'INVALID_IMAGE_SOURCE') {
@@ -147,12 +185,70 @@ export function AdminGalleryTab({
       if (editingId === item.id) {
         setImageSrc(newSrc);
       }
-      onNotify('success', `Foto untuk "${saved.title}" berhasil diganti dan disimpan.`);
+      onNotify('success', `Foto sampul untuk "${saved.title}" berhasil diganti dan disimpan.`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengganti foto.';
       onNotify('error', msg);
     } finally {
       setReplacingId(null);
+    }
+  };
+
+  const handleAppendAlbumPhotosToItem = async (
+    item: PortfolioShowcaseItem,
+    e: ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    setAddingAlbumId(item.id);
+    try {
+      const uploaded: string[] = [];
+      for (const file of files) {
+        const url = await uploadStudioImageFromGallery(file, 'portfolio');
+        uploaded.push(url);
+      }
+      const nextAlbum = [...(item.album_images ?? []), ...uploaded];
+      const saved = await savePortfolioPhoto({
+        ...item,
+        album_images: nextAlbum,
+      });
+      onPhotosChange(photos.map((p) => (p.id === saved.id ? saved : p)));
+      await onPortfolioUpdated();
+      if (editingId === item.id) {
+        setAlbumImages(nextAlbum);
+      }
+      onNotify(
+        'success',
+        `${uploaded.length} foto baru berhasil ditambahkan ke album "${saved.title}" dan disimpan permanen.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal menambah foto ke album.';
+      onNotify('error', msg);
+    } finally {
+      setAddingAlbumId(null);
+    }
+  };
+
+  const handleRemoveExistingAlbumPhoto = async (
+    item: PortfolioShowcaseItem,
+    indexToRemove: number
+  ) => {
+    const nextAlbum = (item.album_images ?? []).filter((_, idx) => idx !== indexToRemove);
+    try {
+      const saved = await savePortfolioPhoto({
+        ...item,
+        album_images: nextAlbum,
+      });
+      onPhotosChange(photos.map((p) => (p.id === saved.id ? saved : p)));
+      await onPortfolioUpdated();
+      if (editingId === item.id) {
+        setAlbumImages(nextAlbum);
+      }
+      onNotify('success', `1 foto album dari "${saved.title}" dihapus.`);
+    } catch {
+      onNotify('error', 'Gagal memperbarui album foto.');
     }
   };
 
@@ -164,7 +260,7 @@ export function AdminGalleryTab({
       if (editingId === item.id) {
         resetForm();
       }
-      onNotify('success', `Foto "${item.title}" dihapus dari galeri.`);
+      onNotify('success', `Portofolio "${item.title}" dihapus dari galeri.`);
     } catch {
       onNotify('error', 'Gagal menghapus foto.');
     }
@@ -181,7 +277,7 @@ export function AdminGalleryTab({
       >
         <div className="flex items-center justify-between border-b border-[#141413]/12 pb-3">
           <h2 className="font-editorial text-2xl text-[#141413]">
-            {editingId ? 'Edit Foto Galeri' : 'Tambah Foto dari Galeri'}
+            {editingId ? 'Edit Portofolio & Album' : 'Tambah Portofolio dari Galeri'}
           </h2>
           {editingId && (
             <button
@@ -194,19 +290,19 @@ export function AdminGalleryTab({
           )}
         </div>
 
-        {/* Direct Gallery Picker + Preview */}
+        {/* Direct Gallery Picker for Cover Photo */}
         <div className="space-y-2.5">
-          <div className="h-52 overflow-hidden border border-[#141413]/15 bg-[#EFECE4]">
+          <div className="h-48 overflow-hidden border border-[#141413]/15 bg-[#EFECE4]">
             {imageSrc ? (
               <EditorialImage
                 src={imageSrc}
-                alt={title || 'Pratinjau foto yang dipilih'}
+                alt={title || 'Pratinjau foto sampul yang dipilih'}
                 className="h-full"
               />
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-xs text-[#5C5A55]">
                 <ImagePlus className="h-6 w-6 text-[#8C5E3C]" aria-hidden="true" />
-                <span>Belum ada foto dipilih. Pilih foto langsung dari galeri perangkat Anda.</span>
+                <span>Belum ada foto sampul dipilih. Pilih foto langsung dari galeri perangkat Anda.</span>
               </div>
             )}
           </div>
@@ -216,7 +312,7 @@ export function AdminGalleryTab({
             className="inline-flex w-full items-center justify-center gap-2 border border-[#141413] bg-white px-4 py-2.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
           >
             <ImagePlus className="h-4 w-4 text-[#8C5E3C]" aria-hidden="true" />
-            <span>{uploadingFile ? 'Memproses foto...' : 'Pilih Foto dari Galeri Perangkat'}</span>
+            <span>{uploadingFile ? 'Memproses foto sampul...' : 'Pilih Foto Sampul dari Galeri'}</span>
             <input
               id="gallery-photo-file-input"
               type="file"
@@ -228,9 +324,65 @@ export function AdminGalleryTab({
           </label>
         </div>
 
+        {/* Additional Album Photos Upload */}
+        <div className="border border-[#141413]/12 bg-white p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-medium text-[#141413]">
+                Foto Tambahan Album ({albumImages.length})
+              </p>
+              <p className="text-[11px] text-[#5C5A55]">
+                Klien dapat membuka album ini saat melihat kartu portofolio.
+              </p>
+            </div>
+            <label
+              htmlFor="gallery-album-files-input"
+              className="inline-flex items-center gap-1.5 border border-[#8C5E3C] px-3 py-1.5 text-xs font-medium text-[#8C5E3C] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Images className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{uploadingAlbum ? 'Mengunggah...' : '+ Tambah ke Album'}</span>
+              <input
+                id="gallery-album-files-input"
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                disabled={uploadingAlbum}
+                onChange={handleAlbumFilesSelectedForForm}
+                className="sr-only"
+              />
+            </label>
+          </div>
+
+          {albumImages.length > 0 && (
+            <div className="grid grid-cols-4 gap-2">
+              {albumImages.map((src, idx) => (
+                <div
+                  key={`${src.slice(0, 32)}-${idx}`}
+                  className="group relative h-16 overflow-hidden border border-[#141413]/15 bg-[#EFECE4]"
+                >
+                  <EditorialImage
+                    src={src}
+                    alt={`Foto album ${idx + 1}`}
+                    className="h-full"
+                    aspectClassName="aspect-square"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveFormAlbumPhoto(idx)}
+                    aria-label={`Hapus foto album ${idx + 1}`}
+                    className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center bg-[#141413]/85 text-[#F7F5F0] rounded-[2px] hover:bg-[#991B1B] cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div>
           <label htmlFor="gallery-photo-url-input" className="block text-xs font-medium">
-            Atau Tautan Foto HTTPS (Opsional)
+            Atau Tautan Foto Sampul HTTPS (Opsional)
           </label>
           <input
             id="gallery-photo-url-input"
@@ -277,7 +429,7 @@ export function AdminGalleryTab({
 
         <div>
           <label htmlFor="gallery-photo-title-input" className="block text-xs font-medium">
-            Judul Foto *
+            Judul Portofolio *
           </label>
           <input
             id="gallery-photo-title-input"
@@ -329,12 +481,16 @@ export function AdminGalleryTab({
 
         <button
           type="submit"
-          disabled={savingPhoto || uploadingFile}
+          disabled={savingPhoto || uploadingFile || uploadingAlbum}
           className="inline-flex w-full items-center justify-center gap-2 bg-[#141413] px-5 py-3 text-sm font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] disabled:opacity-50 cursor-pointer"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>
-            {savingPhoto ? 'Menyimpan...' : editingId ? 'Perbarui Foto Galeri' : 'Simpan Foto ke Web'}
+            {savingPhoto
+              ? 'Menyimpan...'
+              : editingId
+              ? 'Perbarui Portofolio & Album'
+              : 'Simpan Portofolio & Album ke Web'}
           </span>
         </button>
       </form>
@@ -343,10 +499,10 @@ export function AdminGalleryTab({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/12 px-5 py-4">
           <div>
             <p className="text-xs font-medium text-[#141413]">
-              Foto Galeri Terpasang ({photos.length})
+              Portofolio &amp; Album Terpasang ({photos.length})
             </p>
             <p className="mt-0.5 text-[11px] text-[#5C5A55]">
-              Foto tersimpan permanen di database web dan hanya berubah jika Anda mengganti atau
+              Foto sampul dan tambahan album tersimpan permanen kecuali Anda mengganti atau
               menghapusnya.
             </p>
           </div>
@@ -373,60 +529,118 @@ export function AdminGalleryTab({
           </div>
         ) : (
           <div className="divide-y divide-[#141413]/12">
-            {visiblePhotos.map((item) => (
-              <div key={item.id} className="grid gap-4 p-5 sm:grid-cols-12 sm:items-center">
-                <div className="sm:col-span-3 h-28 overflow-hidden border border-[#141413]/15 bg-[#EFECE4]">
-                  <EditorialImage src={item.image_src} alt={item.title} className="h-full" />
-                </div>
+            {visiblePhotos.map((item) => {
+              const itemAlbum = item.album_images ?? [];
+              return (
+                <div key={item.id} className="p-5 space-y-3">
+                  <div className="grid gap-4 sm:grid-cols-12 sm:items-center">
+                    <div className="sm:col-span-3 h-28 overflow-hidden border border-[#141413]/15 bg-[#EFECE4]">
+                      <EditorialImage src={item.image_src} alt={item.title} className="h-full" />
+                    </div>
 
-                <div className="sm:col-span-6">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5C5A55]">
-                    <span className="tabular-nums-mono">#{item.sort_order ?? 0}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-[#8C5E3C] font-medium">{item.category}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className={item.is_active !== false ? 'text-[#141413]' : 'text-[#991B1B]'}>
-                      {item.is_active !== false ? 'Aktif' : 'Disembunyikan'}
-                    </span>
+                    <div className="sm:col-span-6">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5C5A55]">
+                        <span className="tabular-nums-mono">#{item.sort_order ?? 0}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[#8C5E3C] font-medium">{item.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={item.is_active !== false ? 'text-[#141413]' : 'text-[#991B1B]'}
+                        >
+                          {item.is_active !== false ? 'Aktif' : 'Disembunyikan'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums-mono">
+                          Album: {itemAlbum.length} foto tambahan
+                        </span>
+                      </div>
+                      <h3 className="mt-1 font-editorial text-xl text-[#141413]">{item.title}</h3>
+                      {item.caption && (
+                        <p className="mt-1 text-xs leading-relaxed text-[#5C5A55]">
+                          {item.caption}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="sm:col-span-3 flex flex-wrap sm:flex-col items-stretch gap-2">
+                      <label className="inline-flex items-center justify-center gap-1.5 border border-[#8C5E3C] bg-white px-3 py-1.5 text-xs font-medium text-[#8C5E3C] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer">
+                        <Images className="h-3 w-3" aria-hidden="true" />
+                        <span>
+                          {addingAlbumId === item.id ? 'Menambah...' : '+ Foto Album'}
+                        </span>
+                        <input
+                          type="file"
+                          multiple
+                          accept="image/jpeg,image/png,image/webp,image/avif"
+                          disabled={addingAlbumId === item.id}
+                          onChange={(e) => handleAppendAlbumPhotosToItem(item, e)}
+                          className="sr-only"
+                        />
+                      </label>
+                      <label className="inline-flex items-center justify-center gap-1.5 border border-[#141413]/25 bg-white px-3 py-1.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer">
+                        <RefreshCw className="h-3 w-3 text-[#8C5E3C]" aria-hidden="true" />
+                        <span>{replacingId === item.id ? 'Mengunggah...' : 'Ganti Sampul'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/avif"
+                          disabled={replacingId === item.id}
+                          onChange={(e) => handleReplaceExistingPhoto(item, e)}
+                          className="sr-only"
+                        />
+                      </label>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleEditItem(item)}
+                          className="flex-1 border border-[#141413]/20 px-3 py-1.5 text-xs font-medium hover:bg-[#EFECE4] cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item)}
+                          aria-label={`Hapus foto ${item.title}`}
+                          className="flex h-8 w-8 items-center justify-center border border-[#991B1B]/30 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <h3 className="mt-1 font-editorial text-xl text-[#141413]">{item.title}</h3>
-                  {item.caption && (
-                    <p className="mt-1 text-xs leading-relaxed text-[#5C5A55]">{item.caption}</p>
+
+                  {itemAlbum.length > 0 && (
+                    <div className="border-t border-[#141413]/10 pt-3">
+                      <p className="mb-2 text-[11px] font-medium text-[#5C5A55]">
+                        Foto Tambahan Album ({itemAlbum.length})
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {itemAlbum.map((albSrc, idx) => (
+                          <div
+                            key={`${item.id}-alb-${idx}`}
+                            className="relative h-14 w-14 overflow-hidden border border-[#141413]/15 bg-[#EFECE4]"
+                          >
+                            <EditorialImage
+                              src={albSrc}
+                              alt={`${item.title} album ${idx + 1}`}
+                              className="h-full"
+                              aspectClassName="aspect-square"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveExistingAlbumPhoto(item, idx)}
+                              aria-label={`Hapus foto album ${idx + 1} dari ${item.title}`}
+                              className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center bg-[#141413]/85 text-[#F7F5F0] hover:bg-[#991B1B] cursor-pointer"
+                            >
+                              <X className="h-2.5 w-2.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
-
-                <div className="sm:col-span-3 flex flex-wrap sm:flex-col items-stretch gap-2">
-                  <label className="inline-flex items-center justify-center gap-1.5 border border-[#141413]/25 bg-white px-3 py-1.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer">
-                    <RefreshCw className="h-3 w-3 text-[#8C5E3C]" aria-hidden="true" />
-                    <span>{replacingId === item.id ? 'Mengunggah...' : 'Ganti Foto'}</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/avif"
-                      disabled={replacingId === item.id}
-                      onChange={(e) => handleReplaceExistingPhoto(item, e)}
-                      className="sr-only"
-                    />
-                  </label>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleEditItem(item)}
-                      className="flex-1 border border-[#141413]/20 px-3 py-1.5 text-xs font-medium hover:bg-[#EFECE4] cursor-pointer"
-                    >
-                      Edit Teks
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(item)}
-                      aria-label={`Hapus foto ${item.title}`}
-                      className="flex h-8 w-8 items-center justify-center border border-[#991B1B]/30 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

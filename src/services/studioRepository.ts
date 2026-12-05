@@ -24,6 +24,9 @@ const STORAGE_KEYS = {
   packages: 'noetic_visual_packages_v2',
   bookings: 'noetic_visual_bookings_v2',
   localAdmin: 'noetic_visual_local_admin_v1',
+  localAdminSession: 'noetic_visual_local_admin_session_v1',
+  rememberedAdminEmail: 'noetic_visual_remembered_admin_email_v1',
+  syncPing: 'noetic_visual_sync_ping_v1',
 };
 
 const MEDIA_KEYS = {
@@ -31,10 +34,19 @@ const MEDIA_KEYS = {
   portfolioPhotos: 'portfolio_photos_v1',
 };
 
+const SYNC_CHANNEL_NAME = 'noetic_visual_sync_v1';
+const LOCAL_SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+
 interface HeroImagesRecord {
   hero_image_main: string;
   hero_image_secondary: string;
   hero_image_tertiary: string;
+}
+
+interface StoredLocalAdminSession {
+  email: string;
+  token: string;
+  expiresAt: number;
 }
 
 const ACTIVE_CALENDAR_STATUSES = new Set<BookingStatus>(['pending', 'confirmed', 'blocked']);
@@ -60,8 +72,32 @@ function getSupabase(): SupabaseClient | null {
     cachedSupabaseClient = null;
     return null;
   }
-  cachedSupabaseClient = createClient(env.url, env.anonKey);
+  cachedSupabaseClient = createClient(env.url, env.anonKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      storageKey: 'noetic_visual_supabase_auth_v1',
+    },
+  });
   return cachedSupabaseClient;
+}
+
+function notifyStudioSync(scope: 'bookings' | 'packages' | 'settings' | 'portfolio'): void {
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+      channel.postMessage({ scope, ts: Date.now() });
+      channel.close();
+    }
+  } catch {
+    // Ignore BroadcastChannel unavailability
+  }
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.syncPing, JSON.stringify({ scope, ts: Date.now() }));
+  } catch {
+    // Ignore storage quota issues
+  }
 }
 
 function readJsonStorage<T>(key: string, fallback: () => T): T {
@@ -113,6 +149,69 @@ function generateSaltHex(): string {
   return Array.from(arr)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+function readPersistedLocalAdminSession(): { authenticated: boolean; email: string } | null {
+  if (memoryLocalAdminSession?.authenticated) {
+    return memoryLocalAdminSession;
+  }
+  try {
+    const rawSession = window.localStorage.getItem(STORAGE_KEYS.localAdminSession);
+    const rawCred = window.localStorage.getItem(STORAGE_KEYS.localAdmin);
+    if (!rawSession || !rawCred) return null;
+    const session = JSON.parse(rawSession) as StoredLocalAdminSession;
+    const cred = JSON.parse(rawCred) as StoredLocalAdminCredential;
+    if (
+      session &&
+      cred &&
+      typeof session.email === 'string' &&
+      session.email === cred.email &&
+      typeof session.expiresAt === 'number' &&
+      session.expiresAt > Date.now()
+    ) {
+      memoryLocalAdminSession = { authenticated: true, email: session.email };
+      return memoryLocalAdminSession;
+    }
+    window.localStorage.removeItem(STORAGE_KEYS.localAdminSession);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function persistLocalAdminSession(email: string, remember: boolean): void {
+  memoryLocalAdminSession = { authenticated: true, email };
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.rememberedAdminEmail, email);
+    if (remember) {
+      const payload: StoredLocalAdminSession = {
+        email,
+        token: generateUuid(),
+        expiresAt: Date.now() + LOCAL_SESSION_DURATION_MS,
+      };
+      window.localStorage.setItem(STORAGE_KEYS.localAdminSession, JSON.stringify(payload));
+    } else {
+      window.localStorage.removeItem(STORAGE_KEYS.localAdminSession);
+    }
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+export function getRememberedAdminEmail(): string {
+  try {
+    return window.localStorage.getItem(STORAGE_KEYS.rememberedAdminEmail) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function assertLocalPreviewAdmin(): { email: string } {
+  const session = readPersistedLocalAdminSession();
+  if (!session?.authenticated) {
+    throw new Error('ADMIN_UNAUTHORIZED');
+  }
+  return { email: session.email };
 }
 
 async function assertSupabaseAdmin(sb: SupabaseClient): Promise<{ email: string }> {
@@ -168,12 +267,11 @@ export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<
       .select('*')
       .single();
     if (error) throw error;
+    notifyStudioSync('settings');
     return { ...DEFAULT_SITE_SETTINGS, ...(data as Partial<SiteSettings>) };
   }
 
-  if (!memoryLocalAdminSession?.authenticated) {
-    throw new Error('ADMIN_UNAUTHORIZED');
-  }
+  assertLocalPreviewAdmin();
   const current = await getSiteSettings();
   const next: SiteSettings = {
     ...current,
@@ -204,6 +302,7 @@ export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<
       : next.hero_image_tertiary,
   };
   writeJsonStorage(STORAGE_KEYS.settings, lightSettings);
+  notifyStudioSync('settings');
   return next;
 }
 
@@ -214,8 +313,8 @@ export async function uploadStudioImageFromGallery(
   const sb = getSupabase();
   if (sb) {
     await assertSupabaseAdmin(sb);
-  } else if (!memoryLocalAdminSession?.authenticated) {
-    throw new Error('ADMIN_UNAUTHORIZED');
+  } else {
+    assertLocalPreviewAdmin();
   }
 
   const compressed = await compressGalleryImageFile(file, {
@@ -244,6 +343,18 @@ export async function uploadStudioImageFromGallery(
   return compressed.dataUrl;
 }
 
+function normalizeAlbumImages(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((src): src is string => typeof src === 'string' && isSafeImageSource(src));
+}
+
+function normalizePortfolioItem(item: PortfolioShowcaseItem): PortfolioShowcaseItem {
+  return {
+    ...item,
+    album_images: normalizeAlbumImages(item.album_images),
+  };
+}
+
 export async function getActivePortfolioPhotos(): Promise<PortfolioShowcaseItem[]> {
   const sb = getSupabase();
   if (sb) {
@@ -253,23 +364,27 @@ export async function getActivePortfolioPhotos(): Promise<PortfolioShowcaseItem[
       .eq('is_active', true)
       .order('sort_order', { ascending: true });
     if (!error && data) {
-      return (data as PortfolioShowcaseItem[]).filter((item) => isSafeImageSource(item.image_src));
+      return (data as PortfolioShowcaseItem[])
+        .filter((item) => isSafeImageSource(item.image_src))
+        .map(normalizePortfolioItem);
     }
     // Graceful fallback if table hasn't been created in older Supabase instances
     if (error && (error.code === 'PGRST205' || error.code === '42P01')) {
-      return [...PORTFOLIO_SHOWCASE];
+      return PORTFOLIO_SHOWCASE.map(normalizePortfolioItem);
     }
     if (error) throw error;
-    return [...PORTFOLIO_SHOWCASE];
+    return PORTFOLIO_SHOWCASE.map(normalizePortfolioItem);
   }
 
   const stored = await readMediaKv<PortfolioShowcaseItem[]>(MEDIA_KEYS.portfolioPhotos);
   if (!stored) {
-    await writeMediaKv(MEDIA_KEYS.portfolioPhotos, [...PORTFOLIO_SHOWCASE]);
-    return [...PORTFOLIO_SHOWCASE];
+    const seeded = PORTFOLIO_SHOWCASE.map(normalizePortfolioItem);
+    await writeMediaKv(MEDIA_KEYS.portfolioPhotos, seeded);
+    return seeded;
   }
   return stored
     .filter((item) => item.is_active !== false && isSafeImageSource(item.image_src))
+    .map(normalizePortfolioItem)
     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 }
 
@@ -287,20 +402,18 @@ export async function getAllPortfolioPhotos(): Promise<PortfolioShowcaseItem[]> 
       }
       throw error;
     }
-    return (data ?? []) as PortfolioShowcaseItem[];
+    return ((data ?? []) as PortfolioShowcaseItem[]).map(normalizePortfolioItem);
   }
 
-  if (!memoryLocalAdminSession?.authenticated) {
-    throw new Error('ADMIN_UNAUTHORIZED');
-  }
+  assertLocalPreviewAdmin();
 
   const stored = await readMediaKv<PortfolioShowcaseItem[]>(MEDIA_KEYS.portfolioPhotos);
   if (!stored) {
-    const initial = [...PORTFOLIO_SHOWCASE];
+    const initial = PORTFOLIO_SHOWCASE.map(normalizePortfolioItem);
     await writeMediaKv(MEDIA_KEYS.portfolioPhotos, initial);
     return initial;
   }
-  return [...stored].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  return stored.map(normalizePortfolioItem).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 }
 
 export async function savePortfolioPhoto(
@@ -309,6 +422,7 @@ export async function savePortfolioPhoto(
   if (!isSafeImageSource(item.image_src)) {
     throw new Error('INVALID_IMAGE_SOURCE');
   }
+  const safeAlbum = normalizeAlbumImages(item.album_images);
 
   const sb = getSupabase();
   if (sb) {
@@ -323,6 +437,7 @@ export async function savePortfolioPhoto(
           caption: item.caption ?? '',
           image_src: item.image_src,
           image_alt: item.image_alt ?? item.title.trim(),
+          album_images: safeAlbum,
           sort_order: Number(item.sort_order ?? 0),
           is_active: item.is_active ?? true,
           updated_at: new Date().toISOString(),
@@ -331,7 +446,8 @@ export async function savePortfolioPhoto(
         .select('*')
         .single();
       if (error) throw error;
-      return data as PortfolioShowcaseItem;
+      notifyStudioSync('portfolio');
+      return normalizePortfolioItem(data as PortfolioShowcaseItem);
     }
 
     const { data, error } = await sb
@@ -343,18 +459,18 @@ export async function savePortfolioPhoto(
         caption: item.caption ?? '',
         image_src: item.image_src,
         image_alt: item.image_alt ?? item.title.trim(),
+        album_images: safeAlbum,
         sort_order: Number(item.sort_order ?? 0),
         is_active: item.is_active ?? true,
       })
       .select('*')
       .single();
     if (error) throw error;
-    return data as PortfolioShowcaseItem;
+    notifyStudioSync('portfolio');
+    return normalizePortfolioItem(data as PortfolioShowcaseItem);
   }
 
-  if (!memoryLocalAdminSession?.authenticated) {
-    throw new Error('ADMIN_UNAUTHORIZED');
-  }
+  assertLocalPreviewAdmin();
 
   const current = await getAllPortfolioPhotos();
   const nowIso = new Date().toISOString();
@@ -370,6 +486,10 @@ export async function savePortfolioPhoto(
             caption: item.caption ?? existing.caption,
             image_src: item.image_src,
             image_alt: item.image_alt ?? item.title.trim(),
+            album_images:
+              item.album_images !== undefined
+                ? safeAlbum
+                : normalizeAlbumImages(existing.album_images),
             sort_order: Number(item.sort_order ?? existing.sort_order ?? 0),
             is_active: item.is_active ?? existing.is_active ?? true,
             updated_at: nowIso,
@@ -379,7 +499,8 @@ export async function savePortfolioPhoto(
     await writeMediaKv(MEDIA_KEYS.portfolioPhotos, updated);
     const saved = updated.find((p) => p.id === item.id);
     if (!saved) throw new Error('PHOTO_NOT_FOUND');
-    return saved;
+    notifyStudioSync('portfolio');
+    return normalizePortfolioItem(saved);
   }
 
   const created: PortfolioShowcaseItem = {
@@ -390,12 +511,14 @@ export async function savePortfolioPhoto(
     caption: item.caption?.trim() || '',
     image_src: item.image_src,
     image_alt: item.image_alt?.trim() || item.title.trim(),
+    album_images: safeAlbum,
     sort_order: Number(item.sort_order ?? current.length + 1),
     is_active: item.is_active ?? true,
     created_at: nowIso,
     updated_at: nowIso,
   };
   await writeMediaKv(MEDIA_KEYS.portfolioPhotos, [created, ...current]);
+  notifyStudioSync('portfolio');
   return created;
 }
 
@@ -405,18 +528,18 @@ export async function deletePortfolioPhoto(id: string): Promise<void> {
     await assertSupabaseAdmin(sb);
     const { error } = await sb.from('portfolio_photos').delete().eq('id', id);
     if (error) throw error;
+    notifyStudioSync('portfolio');
     return;
   }
 
-  if (!memoryLocalAdminSession?.authenticated) {
-    throw new Error('ADMIN_UNAUTHORIZED');
-  }
+  assertLocalPreviewAdmin();
 
   const current = await getAllPortfolioPhotos();
   await writeMediaKv(
     MEDIA_KEYS.portfolioPhotos,
     current.filter((item) => item.id !== id)
   );
+  notifyStudioSync('portfolio');
 }
 
 export async function getActivePackages(): Promise<PhotographyPackage[]> {
@@ -449,9 +572,7 @@ export async function getAllPackages(): Promise<PhotographyPackage[]> {
     return (data ?? []) as PhotographyPackage[];
   }
 
-  if (!memoryLocalAdminSession?.authenticated) {
-    throw new Error('ADMIN_UNAUTHORIZED');
-  }
+  assertLocalPreviewAdmin();
   const all = readJsonStorage<PhotographyPackage[]>(STORAGE_KEYS.packages, () => [
     ...DEFAULT_PACKAGES,
   ]);
@@ -480,6 +601,7 @@ export async function savePackage(
         .select('*')
         .single();
       if (error) throw error;
+      notifyStudioSync('packages');
       return data as PhotographyPackage;
     }
 
@@ -497,12 +619,11 @@ export async function savePackage(
       .select('*')
       .single();
     if (error) throw error;
+    notifyStudioSync('packages');
     return data as PhotographyPackage;
   }
 
-  if (!memoryLocalAdminSession?.authenticated) {
-    throw new Error('ADMIN_UNAUTHORIZED');
-  }
+  assertLocalPreviewAdmin();
   const all = readJsonStorage<PhotographyPackage[]>(STORAGE_KEYS.packages, () => [
     ...DEFAULT_PACKAGES,
   ]);
@@ -524,6 +645,7 @@ export async function savePackage(
     writeJsonStorage(STORAGE_KEYS.packages, updated);
     const saved = updated.find((i) => i.id === pkg.id);
     if (!saved) throw new Error('PACKAGE_NOT_FOUND');
+    notifyStudioSync('packages');
     return saved;
   }
 
@@ -539,6 +661,7 @@ export async function savePackage(
     created_at: new Date().toISOString(),
   };
   writeJsonStorage(STORAGE_KEYS.packages, [...all, created]);
+  notifyStudioSync('packages');
   return created;
 }
 
@@ -548,12 +671,11 @@ export async function deletePackage(id: string): Promise<void> {
     await assertSupabaseAdmin(sb);
     const { error } = await sb.from('packages').delete().eq('id', id);
     if (error) throw error;
+    notifyStudioSync('packages');
     return;
   }
 
-  if (!memoryLocalAdminSession?.authenticated) {
-    throw new Error('ADMIN_UNAUTHORIZED');
-  }
+  assertLocalPreviewAdmin();
   const all = readJsonStorage<PhotographyPackage[]>(STORAGE_KEYS.packages, () => [
     ...DEFAULT_PACKAGES,
   ]);
@@ -561,6 +683,7 @@ export async function deletePackage(id: string): Promise<void> {
     STORAGE_KEYS.packages,
     all.filter((item) => item.id !== id)
   );
+  notifyStudioSync('packages');
 }
 
 export async function getPublicCalendar(
@@ -621,6 +744,7 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
       throw error;
     }
     const row = Array.isArray(data) ? data[0] : data;
+    notifyStudioSync('bookings');
     return {
       booking_code: row.booking_code,
       booking_date: row.booking_date,
@@ -685,6 +809,7 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
   };
 
   writeJsonStorage(STORAGE_KEYS.bookings, [record, ...all]);
+  notifyStudioSync('bookings');
   return {
     booking_code: record.booking_code,
     booking_date: record.booking_date,
@@ -708,9 +833,7 @@ export async function getAdminBookings(): Promise<BookingRecord[]> {
     return (data ?? []) as BookingRecord[];
   }
 
-  if (!memoryLocalAdminSession?.authenticated) {
-    throw new Error('ADMIN_UNAUTHORIZED');
-  }
+  assertLocalPreviewAdmin();
   const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
   return [...all].sort((a, b) => a.booking_date.localeCompare(b.booking_date));
 }
@@ -737,12 +860,11 @@ export async function updateBooking(
       }
       throw error;
     }
+    notifyStudioSync('bookings');
     return data as BookingRecord;
   }
 
-  if (!memoryLocalAdminSession?.authenticated) {
-    throw new Error('ADMIN_UNAUTHORIZED');
-  }
+  assertLocalPreviewAdmin();
   const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
   const target = all.find((b) => b.id === id);
   if (!target) throw new Error('BOOKING_NOT_FOUND');
@@ -768,6 +890,7 @@ export async function updateBooking(
     STORAGE_KEYS.bookings,
     all.map((b) => (b.id === id ? updatedRecord : b))
   );
+  notifyStudioSync('bookings');
   return updatedRecord;
 }
 
@@ -802,12 +925,11 @@ export async function blockDateManually(date: string, note: string): Promise<Boo
       if (error.code === '23505') throw new Error('DATE_ALREADY_BOOKED');
       throw error;
     }
+    notifyStudioSync('bookings');
     return data as BookingRecord;
   }
 
-  if (!memoryLocalAdminSession?.authenticated) {
-    throw new Error('ADMIN_UNAUTHORIZED');
-  }
+  assertLocalPreviewAdmin();
   const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
   const conflict = all.find(
     (b) => b.booking_date === date && ACTIVE_CALENDAR_STATUSES.has(b.status)
@@ -836,6 +958,7 @@ export async function blockDateManually(date: string, note: string): Promise<Boo
     updated_at: nowIso,
   };
   writeJsonStorage(STORAGE_KEYS.bookings, [created, ...all]);
+  notifyStudioSync('bookings');
   return created;
 }
 
@@ -853,7 +976,11 @@ export function hasLocalAdminSetup(): boolean {
   }
 }
 
-export async function setupLocalAdmin(email: string, password: string): Promise<{ email: string }> {
+export async function setupLocalAdmin(
+  email: string,
+  password: string,
+  rememberSession = true
+): Promise<{ email: string }> {
   const cleanEmail = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error('Masukkan email admin yang valid.');
@@ -872,7 +999,7 @@ export async function setupLocalAdmin(email: string, password: string): Promise<
     hashHex,
   };
   writeJsonStorage(STORAGE_KEYS.localAdmin, payload);
-  memoryLocalAdminSession = { authenticated: true, email: cleanEmail };
+  persistLocalAdminSession(cleanEmail, rememberSession);
   return { email: cleanEmail };
 }
 
@@ -895,14 +1022,20 @@ export async function getAdminSession(): Promise<{
     return { authenticated: false, mode: 'supabase' };
   }
 
+  const localSession = readPersistedLocalAdminSession();
   return {
-    authenticated: Boolean(memoryLocalAdminSession?.authenticated),
-    email: memoryLocalAdminSession?.email,
+    authenticated: Boolean(localSession?.authenticated),
+    email: localSession?.email,
     mode: 'local-preview',
   };
 }
 
-export async function signInAdmin(email: string, password: string): Promise<{ email: string }> {
+export async function signInAdmin(
+  email: string,
+  password: string,
+  rememberSession = true
+): Promise<{ email: string }> {
+  const cleanEmail = email.trim().toLowerCase();
   const sb = getSupabase();
   if (sb) {
     const { data, error } = await sb.auth.signInWithPassword({
@@ -916,6 +1049,14 @@ export async function signInAdmin(email: string, password: string): Promise<{ em
       await sb.auth.signOut();
       throw new Error('Akun ini tidak memiliki hak akses admin (app_metadata.role).');
     }
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.rememberedAdminEmail,
+        data.user.email ?? email.trim()
+      );
+    } catch {
+      // Ignore storage error
+    }
     return { email: data.user.email ?? email.trim() };
   }
 
@@ -926,12 +1067,11 @@ export async function signInAdmin(email: string, password: string): Promise<{ em
   if (!stored) {
     throw new Error('ADMIN_NOT_CLAIMED');
   }
-  const cleanEmail = email.trim().toLowerCase();
   const attemptHash = await hashPasscodeWithSalt(password, stored.saltHex);
   if (cleanEmail !== stored.email || attemptHash !== stored.hashHex) {
     throw new Error('Email atau kata sandi admin tidak sesuai.');
   }
-  memoryLocalAdminSession = { authenticated: true, email: stored.email };
+  persistLocalAdminSession(stored.email, rememberSession);
   return { email: stored.email };
 }
 
@@ -942,4 +1082,80 @@ export async function signOutAdmin(): Promise<void> {
     return;
   }
   memoryLocalAdminSession = null;
+  try {
+    window.localStorage.removeItem(STORAGE_KEYS.localAdminSession);
+  } catch {
+    // Ignore storage error
+  }
+}
+
+export function subscribeToStudioChanges(handlers: {
+  includeAdminBookings?: boolean;
+  onSync: (scope: 'bookings' | 'packages' | 'settings' | 'portfolio' | 'all') => void;
+}): () => void {
+  const cleanups: Array<() => void> = [];
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+      channel.onmessage = (event) => {
+        const scope = event.data?.scope ?? 'all';
+        handlers.onSync(scope);
+      };
+      cleanups.push(() => channel.close());
+    } catch {
+      // Ignore BroadcastChannel unavailability
+    }
+  }
+
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEYS.syncPing && e.newValue) {
+      try {
+        const parsed = JSON.parse(e.newValue) as { scope?: string };
+        handlers.onSync((parsed.scope as 'bookings' | 'packages' | 'settings' | 'portfolio') ?? 'all');
+      } catch {
+        handlers.onSync('all');
+      }
+    } else if (e.key === STORAGE_KEYS.bookings) {
+      handlers.onSync('bookings');
+    } else if (e.key === STORAGE_KEYS.packages) {
+      handlers.onSync('packages');
+    } else if (e.key === STORAGE_KEYS.settings) {
+      handlers.onSync('settings');
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  cleanups.push(() => window.removeEventListener('storage', onStorage));
+
+  const sb = getSupabase();
+  if (sb) {
+    const rtChannel = sb.channel(`noetic_sync_${handlers.includeAdminBookings ? 'admin' : 'public'}`);
+    rtChannel
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'site_settings' }, () =>
+        handlers.onSync('settings')
+      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'packages' }, () =>
+        handlers.onSync('packages')
+      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_photos' }, () =>
+        handlers.onSync('portfolio')
+      );
+
+    if (handlers.includeAdminBookings) {
+      rtChannel.on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () =>
+        handlers.onSync('bookings')
+      );
+    }
+
+    rtChannel.subscribe();
+    cleanups.push(() => {
+      void sb.removeChannel(rtChannel);
+    });
+  }
+
+  return () => {
+    for (const fn of cleanups) {
+      fn();
+    }
+  };
 }

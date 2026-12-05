@@ -7,6 +7,7 @@ import {
   ImagePlus,
   LogOut,
   Plus,
+  RefreshCw,
   Trash2,
   AlertTriangle,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import {
   isSupabaseConfigured,
   savePackage,
   signOutAdmin,
+  subscribeToStudioChanges,
   updateBooking,
   updateSiteSettings,
   uploadStudioImageFromGallery,
@@ -127,8 +129,8 @@ export function AdminDashboardView({
 
   const todayWib = getTodayWibDateString();
 
-  const loadAdminData = async () => {
-    setLoadingData(true);
+  const loadAdminData = async (silent = false) => {
+    if (!silent) setLoadingData(true);
     try {
       const [bkList, pkgList, photoList] = await Promise.all([
         getAdminBookings(),
@@ -138,15 +140,19 @@ export function AdminDashboardView({
       setBookings(bkList);
       setPackages(pkgList);
       setPortfolioPhotos(photoList);
-      const initialNotes: Record<string, string> = {};
-      for (const b of bkList) {
-        initialNotes[b.id] = b.admin_note ?? '';
-      }
-      setNoteDrafts(initialNotes);
+      setNoteDrafts((prev) => {
+        const next: Record<string, string> = {};
+        for (const b of bkList) {
+          next[b.id] = prev[b.id] !== undefined ? prev[b.id] : b.admin_note ?? '';
+        }
+        return next;
+      });
     } catch {
-      setFeedback({ type: 'error', text: 'Gagal memuat data admin. Periksa sesi Anda.' });
+      if (!silent) {
+        setFeedback({ type: 'error', text: 'Gagal memuat data admin. Periksa sesi Anda.' });
+      }
     } finally {
-      setLoadingData(false);
+      if (!silent) setLoadingData(false);
     }
   };
 
@@ -156,6 +162,32 @@ export function AdminDashboardView({
 
   useEffect(() => {
     void loadAdminData();
+
+    const unsubscribe = subscribeToStudioChanges({
+      includeAdminBookings: true,
+      onSync: (scope) => {
+        if (scope === 'bookings' || scope === 'packages' || scope === 'portfolio' || scope === 'all') {
+          void loadAdminData(true);
+        }
+        if (scope === 'bookings' || scope === 'all') {
+          void onCalendarUpdated();
+        }
+      },
+    });
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void loadAdminData(true);
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
   }, []);
 
   const showToast = (type: 'success' | 'error', text: string) => {
@@ -468,6 +500,116 @@ export function AdminDashboardView({
           </div>
         )}
 
+        {/* Prominent Separated Studio Links Card (Always accessible to Admin, never on Client pages) */}
+        <section
+          aria-label="Tautan resmi client dan admin"
+          className="mb-6 border border-[#141413]/15 bg-[#FAF9F6] p-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#8C5E3C]">
+                Tautan Resmi Terpisah · Otomatis Mengikuti Domain Deploy
+              </p>
+              <p className="mt-1 text-xs text-[#5C5A55]">
+                Bagikan hanya <strong>Link Khusus Client</strong> ke calon klien (tanpa akses admin).
+                Simpan <strong>Link Khusus Admin</strong> untuk pengelolaan studio.
+              </p>
+            </div>
+            {!isSupabaseConfigured() && (
+              <span className="border border-[#8C5E3C]/40 bg-[#EFECE4] px-2.5 py-1 text-[11px] font-medium text-[#8C5A55]">
+                Mode Lokal (Belum Sinkron Antar Perangkat)
+              </span>
+            )}
+          </div>
+
+          {isPreviewHost && (
+            <div className="mt-3 flex items-start gap-2 border border-[#8C5E3C]/50 bg-[#EFECE4]/75 px-3.5 py-2.5 text-xs text-[#141413]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#8C5E3C]" />
+              <span>
+                Anda sedang membuka URL Preview Vercel. Jangan kirim URL Preview ke klien karena
+                Vercel mewajibkan login Vercel—buka domain produksi utama Anda dan pastikan Vercel
+                Deployment Protection tidak mengunci produksi.
+              </span>
+            </div>
+          )}
+
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-[#141413]/12 bg-white px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#8C5E3C]">
+                  Link Khusus Client (Publik)
+                </p>
+                <p className="tabular-nums-mono mt-0.5 truncate text-xs text-[#141413]">
+                  {clientUrl}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleCopyLink(clientUrl, 'Link khusus Client')}
+                  className="inline-flex items-center gap-1.5 bg-[#141413] px-3 py-1.5 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] cursor-pointer"
+                >
+                  <Copy className="h-3 w-3" aria-hidden="true" />
+                  <span>Salin</span>
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `Halo! Silakan cek portofolio, pricelist, dan ketersediaan tanggal ${settings.vendor_name} di sini: ${clientUrl}`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="border border-[#141413]/20 px-2.5 py-1.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4]"
+                >
+                  Bagikan WA
+                </a>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-[#141413]/12 bg-white px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#5C5A55]">
+                  Link Khusus Admin (Privat)
+                </p>
+                <p className="tabular-nums-mono mt-0.5 truncate text-xs text-[#141413]">
+                  {adminUrl}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopyLink(adminUrl, 'Link khusus Admin')}
+                className="inline-flex items-center gap-1.5 border border-[#141413] px-3 py-1.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] shrink-0 cursor-pointer"
+              >
+                <Copy className="h-3 w-3" aria-hidden="true" />
+                <span>Salin</span>
+              </button>
+            </div>
+          </div>
+
+          {!isSupabaseConfigured() && (
+            <details className="mt-3 border border-[#141413]/12 bg-white px-4 py-2.5 text-xs text-[#5C5A55]">
+              <summary className="cursor-pointer font-medium text-[#141413]">
+                Cara agar booking klien &amp; foto galeri tersinkron otomatis ke semua HP/perangkat
+              </summary>
+              <ol className="mt-2 list-decimal space-y-1 pl-4 leading-relaxed">
+                <li>
+                  Jalankan isi berkas <strong>supabase/schema.sql</strong> di Supabase SQL Editor
+                  proyek Anda, lalu buat 1 akun Admin dan tambahkan{' '}
+                  <code>{`{"role":"admin"}`}</code> pada <em>app_metadata</em> di Supabase Auth.
+                </li>
+                <li>
+                  Di Vercel Dashboard → <strong>Settings → Environment Variables</strong>, isi{' '}
+                  <code>VITE_SUPABASE_URL</code> dan <code>VITE_SUPABASE_ANON_KEY</code> lalu
+                  Redeploy proyek Vercel Anda.
+                </li>
+                <li>
+                  Di Vercel → <strong>Settings → Deployment Protection</strong>, matikan proteksi
+                  pada domain produksi agar klien dapat membuka Link Client tanpa login Vercel.
+                </li>
+              </ol>
+            </details>
+          )}
+        </section>
+
         {/* TAB 1: BOOKINGS */}
         {activeTab === 'bookings' && (
           <div className="space-y-6">
@@ -525,14 +667,27 @@ export function AdminDashboardView({
                 </select>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowBlockForm((prev) => !prev)}
-                className="inline-flex items-center gap-2 border border-[#141413] bg-[#141413] px-4 py-2 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] hover:border-[#8C5E3C] cursor-pointer"
-              >
-                <CalendarX2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{showBlockForm ? 'Tutup Form Blokir' : 'Blokir Tanggal Manual'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void loadAdminData();
+                    void onCalendarUpdated();
+                  }}
+                  className="inline-flex items-center gap-1.5 border border-[#141413]/20 bg-white px-3.5 py-2 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5 text-[#8C5E3C]" aria-hidden="true" />
+                  <span>Segarkan</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBlockForm((prev) => !prev)}
+                  className="inline-flex items-center gap-2 border border-[#141413] bg-[#141413] px-4 py-2 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] hover:border-[#8C5E3C] cursor-pointer"
+                >
+                  <CalendarX2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{showBlockForm ? 'Tutup Form Blokir' : 'Blokir Tanggal Manual'}</span>
+                </button>
+              </div>
             </div>
 
             {showBlockForm && (
@@ -590,6 +745,9 @@ export function AdminDashboardView({
               <div className="space-y-3">
                 {filteredBookings.map((item) => {
                   const waDigits = sanitizeWhatsAppNumber(item.client_whatsapp);
+                  const matchedPkg = item.package_id
+                    ? packages.find((p) => p.id === item.package_id)
+                    : packages.find((p) => p.name === item.package_name);
                   return (
                     <article
                       key={item.id}
@@ -613,7 +771,15 @@ export function AdminDashboardView({
                             {item.partner_or_brand ? ` & ${item.partner_or_brand}` : ''}
                           </h2>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#5C5A55]">
-                            <span>{item.package_name}</span>
+                            {matchedPkg && (
+                              <>
+                                <span className="font-medium text-[#8C5E3C]">
+                                  {matchedPkg.category}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                              </>
+                            )}
+                            <span className="font-medium text-[#141413]">{item.package_name}</span>
                             <span aria-hidden="true">·</span>
                             <span>{item.event_location}</span>
                             {item.client_instagram && (
