@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import type { AppRoute } from '../types/studio';
+import { routeToPathname } from '../utils/appRouting';
 
 interface ClientNavbarProps {
   vendorName: string;
@@ -48,7 +49,7 @@ export function ClientNavbar({ vendorName, currentRoute, onNavigate }: ClientNav
             return (
               <a
                 key={item.route}
-                href={item.route === 'home' ? '/' : `/${item.route}`}
+                href={routeToPathname(item.route)}
                 onClick={(e) => {
                   e.preventDefault();
                   handleLinkClick(item.route);

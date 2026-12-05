@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   CalendarX2,
   Check,
+  Copy,
   ExternalLink,
   ImagePlus,
   LogOut,
@@ -36,6 +37,7 @@ import type {
 import { formatIdrCurrency, formatIndonesianDate, getTodayWibDateString } from '../utils/dates';
 import { normalizePortalUrl } from '../utils/urlNormalizer';
 import { sanitizeWhatsAppNumber } from '../utils/bookingValidation';
+import { buildSeparatedStudioLinks, isVercelPreviewHostname } from '../utils/appRouting';
 import { AdminGalleryTab } from './AdminGalleryTab';
 import { EditorialImage } from './EditorialImage';
 
@@ -333,6 +335,21 @@ export function AdminDashboardView({
     onSignedOut();
   };
 
+  const { clientUrl, adminUrl } = buildSeparatedStudioLinks(
+    typeof window !== 'undefined' ? window.location.origin : ''
+  );
+  const isPreviewHost =
+    typeof window !== 'undefined' && isVercelPreviewHostname(window.location.hostname);
+
+  const handleCopyLink = async (url: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('success', `${label} berhasil disalin ke clipboard.`);
+    } catch {
+      showToast('error', `Salin manual tautan ini: ${url}`);
+    }
+  };
+
   const filteredBookings = bookings.filter((b) => {
     if (statusFilter !== 'all' && b.status !== statusFilter) return false;
     if (!searchQuery.trim()) return true;
@@ -366,8 +383,16 @@ export function AdminDashboardView({
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className="hidden md:inline text-xs text-[#5C5A55]">{adminEmail}</span>
+            <button
+              type="button"
+              onClick={() => handleCopyLink(clientUrl, 'Link khusus Client')}
+              className="inline-flex items-center gap-1.5 border border-[#141413]/20 bg-white px-3.5 py-2 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+            >
+              <Copy className="h-3.5 w-3.5 text-[#8C5E3C]" aria-hidden="true" />
+              <span>Salin Link Client</span>
+            </button>
             <a
               href="/"
               target="_blank"
@@ -1241,6 +1266,76 @@ export function AdminDashboardView({
         {/* TAB 4: PORTAL INTEGRATIONS & CANVA */}
         {activeTab === 'portals' && (
           <form onSubmit={handleSaveSettingsForm} className="space-y-6">
+            <div className="border border-[#141413]/15 bg-[#FAF9F6] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141413]">
+                Tautan Resmi Client &amp; Admin (Terpisah)
+              </h2>
+              <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[#5C5A55]">
+                Halaman Client tidak memiliki tautan atau akses ke panel Admin. Bagikan hanya
+                Link Khusus Client kepada calon klien Anda.
+              </p>
+
+              {isPreviewHost && (
+                <div className="mt-4 flex items-start gap-2 border border-[#8C5E3C]/50 bg-[#EFECE4]/70 px-4 py-3 text-xs text-[#141413]">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#8C5E3C]" />
+                  <span>
+                    Anda sedang membuka URL Preview Vercel. Jangan bagikan URL Preview ke klien
+                    karena Vercel meminta login Vercel secara bawaan—gunakan domain produksi utama
+                    Anda dan pastikan Deployment Protection tidak mengunci halaman produksi.
+                  </span>
+                </div>
+              )}
+
+              <div className="mt-5 grid gap-4 md:grid-cols-2">
+                <div className="border border-[#141413]/12 bg-white p-4">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#8C5E3C]">
+                    Link Khusus Client (Publik Tanpa Login)
+                  </p>
+                  <p className="tabular-nums-mono mt-1.5 break-all text-xs text-[#141413]">
+                    {clientUrl}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyLink(clientUrl, 'Link khusus Client')}
+                      className="inline-flex items-center gap-1.5 bg-[#141413] px-3 py-1.5 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] cursor-pointer"
+                    >
+                      <Copy className="h-3 w-3" aria-hidden="true" />
+                      <span>Salin Link Client</span>
+                    </button>
+                    <a
+                      href="/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 border border-[#141413]/20 px-3 py-1.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4]"
+                    >
+                      <span>Buka</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+
+                <div className="border border-[#141413]/12 bg-white p-4">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#5C5A55]">
+                    Link Khusus Admin (Privat Studio)
+                  </p>
+                  <p className="tabular-nums-mono mt-1.5 break-all text-xs text-[#141413]">
+                    {adminUrl}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyLink(adminUrl, 'Link khusus Admin')}
+                      className="inline-flex items-center gap-1.5 border border-[#141413] px-3 py-1.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+                    >
+                      <Copy className="h-3 w-3" aria-hidden="true" />
+                      <span>Salin Link Admin</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="border border-[#141413]/15 bg-[#FAF9F6] p-6">
               <h2 className="font-editorial text-2xl font-normal text-[#141413]">
                 Integrasi Tautan Eksternal &amp; Canva Embed

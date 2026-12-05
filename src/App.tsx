@@ -25,38 +25,9 @@ import {
   type SiteSettings,
 } from './types/studio';
 import { getMonthRange, getTodayWibDateString, parseIsoDateParts } from './utils/dates';
+import { resolveRouteFromPathname, routeToPathname } from './utils/appRouting';
 import { normalizePortalUrl } from './utils/urlNormalizer';
 import { ExternalLink } from 'lucide-react';
-
-function resolveRouteFromPathname(pathname: string): AppRoute {
-  const clean = pathname.replace(/\/+$/, '') || '/';
-  if (clean === '/admin/login') return 'admin-login';
-  if (clean === '/admin') return 'admin';
-  if (clean === '/portofolio' || clean === '/portfolio') return 'portfolio';
-  if (clean === '/pricelist') return 'pricelist';
-  if (clean === '/booking') return 'booking';
-  if (clean === '/sortir-foto' || clean === '/sorting') return 'sorting';
-  return 'home';
-}
-
-function routeToPathname(route: AppRoute): string {
-  switch (route) {
-    case 'portfolio':
-      return '/portofolio';
-    case 'pricelist':
-      return '/pricelist';
-    case 'booking':
-      return '/booking';
-    case 'sorting':
-      return '/sortir-foto';
-    case 'admin':
-      return '/admin';
-    case 'admin-login':
-      return '/admin/login';
-    default:
-      return '/';
-  }
-}
 
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(() =>
