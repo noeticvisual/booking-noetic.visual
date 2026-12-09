@@ -37,6 +37,15 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
 
 INSERT INTO public.site_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
+ALTER TABLE public.site_settings
+  ADD COLUMN IF NOT EXISTS portfolio_mode TEXT NOT NULL DEFAULT 'card',
+  ADD COLUMN IF NOT EXISTS pricelist_mode TEXT NOT NULL DEFAULT 'card',
+  ADD COLUMN IF NOT EXISTS external_booking_url TEXT NOT NULL DEFAULT 'https://docs.google.com/forms/d/e/1FAIpQLScnQWDVpnDVfZAXS61VgSrNimDQjkigki2O4kCF8BvJHHTeLw/viewform?usp=header',
+  ADD COLUMN IF NOT EXISTS external_booking_mode TEXT NOT NULL DEFAULT 'native',
+  ADD COLUMN IF NOT EXISTS photo_sorting_url TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS photo_sorting_mode TEXT NOT NULL DEFAULT 'card',
+  ADD COLUMN IF NOT EXISTS booking_terms TEXT NOT NULL DEFAULT 'Belum termasuk biaya akomodasi & transportasi luar kota (S&K berlaku). Soft file di Google Drive aktif selama 1 bulan. Studio terbuka menerima referensi visual dari klien.';
+
 -- 2. Tabel Daftar Paket Fotografi (Dropdown Booking & Ringkasan Pricelist)
 CREATE TABLE IF NOT EXISTS public.packages (
   id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
@@ -175,6 +184,7 @@ CREATE POLICY "Admin full access bookings"
   WITH CHECK ((((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
 
 -- 6. RPC Aman untuk Kalender Publik (Hanya mengembalikan tanggal & status, TANPA data pribadi klien)
+DROP FUNCTION IF EXISTS public.get_public_calendar(DATE, DATE);
 CREATE OR REPLACE FUNCTION public.get_public_calendar(p_start DATE, p_end DATE)
 RETURNS TABLE (booking_date DATE, status TEXT)
 LANGUAGE sql
@@ -193,6 +203,7 @@ REVOKE ALL ON FUNCTION public.get_public_calendar(DATE, DATE) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_public_calendar(DATE, DATE) TO anon, authenticated;
 
 -- 7. RPC Aman untuk Submit Booking Klien (Menghindari galat 42501 & validasi tanggal WIB; email opsional sesuai Google Form)
+DROP FUNCTION IF EXISTS public.submit_booking(DATE, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT);
 CREATE OR REPLACE FUNCTION public.submit_booking(
   p_booking_date DATE,
   p_session_time TEXT,
@@ -325,35 +336,48 @@ CREATE POLICY "Admin manage portfolio photos"
   USING ((((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'))
   WITH CHECK ((((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
 
--- 9. Bucket Penyimpanan Foto Studio (Supabase Storage)
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('studio-media', 'studio-media', true)
-ON CONFLICT (id) DO NOTHING;
+-- 9. Bucket Penyimpanan Foto Studio (Supabase Storage - dibungkus aman agar tidak gagal bila izin owner storage.objects dibatasi)
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO storage.buckets (id, name, public)
+    VALUES ('studio-media', 'studio-media', true)
+    ON CONFLICT (id) DO NOTHING;
+  EXCEPTION
+    WHEN insufficient_privilege OR undefined_table OR undefined_object THEN
+      RAISE NOTICE 'Pembuatan bucket studio-media dilewati.';
+  END;
 
-DROP POLICY IF EXISTS "Public read studio media" ON storage.objects;
-CREATE POLICY "Public read studio media"
-  ON storage.objects FOR SELECT
-  TO anon, authenticated
-  USING (bucket_id = 'studio-media');
+  BEGIN
+    DROP POLICY IF EXISTS "Public read studio media" ON storage.objects;
+    CREATE POLICY "Public read studio media"
+      ON storage.objects FOR SELECT
+      TO anon, authenticated
+      USING (bucket_id = 'studio-media');
 
-DROP POLICY IF EXISTS "Admin upload studio media" ON storage.objects;
-CREATE POLICY "Admin upload studio media"
-  ON storage.objects FOR INSERT
-  TO authenticated
-  WITH CHECK (bucket_id = 'studio-media' AND (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+    DROP POLICY IF EXISTS "Admin upload studio media" ON storage.objects;
+    CREATE POLICY "Admin upload studio media"
+      ON storage.objects FOR INSERT
+      TO authenticated
+      WITH CHECK (bucket_id = 'studio-media' AND (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
 
-DROP POLICY IF EXISTS "Admin update studio media" ON storage.objects;
-CREATE POLICY "Admin update studio media"
-  ON storage.objects FOR UPDATE
-  TO authenticated
-  USING (bucket_id = 'studio-media' AND (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'))
-  WITH CHECK (bucket_id = 'studio-media' AND (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+    DROP POLICY IF EXISTS "Admin update studio media" ON storage.objects;
+    CREATE POLICY "Admin update studio media"
+      ON storage.objects FOR UPDATE
+      TO authenticated
+      USING (bucket_id = 'studio-media' AND (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'))
+      WITH CHECK (bucket_id = 'studio-media' AND (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
 
-DROP POLICY IF EXISTS "Admin delete studio media" ON storage.objects;
-CREATE POLICY "Admin delete studio media"
-  ON storage.objects FOR DELETE
-  TO authenticated
-  USING (bucket_id = 'studio-media' AND (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+    DROP POLICY IF EXISTS "Admin delete studio media" ON storage.objects;
+    CREATE POLICY "Admin delete studio media"
+      ON storage.objects FOR DELETE
+      TO authenticated
+      USING (bucket_id = 'studio-media' AND (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+  EXCEPTION
+    WHEN insufficient_privilege OR undefined_table OR undefined_object THEN
+      RAISE NOTICE 'Kebijakan storage.objects dilewati karena izin owner Supabase Storage; foto tetap tersimpan otomatis di PostgreSQL.';
+  END;
+END $$;
 
 -- 10. Aktifkan Sinkronisasi Realtime Client ↔ Admin di Supabase
 DO $$
@@ -365,8 +389,8 @@ BEGIN
     BEGIN
       EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', t);
     EXCEPTION
-      WHEN duplicate_object THEN NULL;
-      WHEN undefined_object THEN NULL;
+      WHEN duplicate_object OR undefined_object OR insufficient_privilege THEN NULL;
+      WHEN OTHERS THEN NULL;
     END;
   END LOOP;
 END $$;

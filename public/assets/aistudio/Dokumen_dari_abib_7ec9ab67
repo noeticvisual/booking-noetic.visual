@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>noetic.visual - Premium Elegant Dark Invoice</title>
+  
+  <!-- Inter & Playfair Display Font from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#C5A880', // Premium Gold Accent
+              hover: '#D4B890',
+              dark: '#0D0D0E',
+              light: '#F5EFE6',
+            },
+            surface: '#141417',
+            card: '#1A1A1E',
+            background: '#09090A',
+            border: '#27272C',
+          },
+          borderRadius: {
+            'custom': '12px',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Scrollbar for elegant Dark Styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090A;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272C;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #C5A880;
+    }
+    
+    .transition-all-150 {
+      transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    /* Perfect A4 Proportion Box Shadow & Constraints */
+    .invoice-a4-preview {
+      width: 794px;
+      min-height: 1123px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85);
+    }
+    
+    /* Print optimizations & Scale handling on smaller screen sizes */
+    @media (max-width: 1280px) {
+      .preview-container {
+        transform: scale(0.92);
+        transform-origin: top center;
+      }
+    }
+    @media (max-width: 1150px) {
+      .preview-container {
+        transform: scale(0.82);
+        transform-origin: top center;
+      }
+    }
+    @media (max-width: 1024px) {
+      .preview-container {
+        transform: scale(0.72);
+        transform-origin: top center;
+      }
+    }
+    @media (max-width: 900px) {
+      .preview-container {
+        transform: none;
+        width: 100%;
+        overflow-x: auto;
+      }
+      .invoice-a4-preview {
+        margin: 0 auto;
+      }
+    }
+  </style>
+
+  <!-- External CDN Libraries for PDF Rendering -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-[#070708] text-gray-200 font-sans min-h-screen antialiased flex flex-col transition-colors duration-150">
+
+  <!-- Toast Notification System -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 bg-brand text-black px-5 py-3 rounded-custom shadow-2xl flex items-center gap-3 translate-y-20 opacity-0 pointer-events-none transition-all duration-300">
+    <i data-lucide="check-circle" class="w-5 h-5 text-black"></i>
+    <span id="toast-message" class="text-sm font-semibold">Berhasil diperbarui</span>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-surface border-b border-border sticky top-0 z-40 px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <!-- Dark Gold Gradient Icon Container -->
+      <div class="w-10 h-10 bg-black border border-brand/40 rounded-full flex items-center justify-center overflow-hidden shadow-lg">
+        <img src="tambahkan judulN_20260708_013739_0000_2.png" alt="Logo NV" class="w-full h-full object-cover">
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base font-bold text-white tracking-wider font-serif">noetic.visual</h1>
+          <span class="text-[10px] bg-brand/10 text-brand px-2 py-0.5 rounded border border-brand/30 font-mono tracking-widest uppercase">ELEGANT EDITION</span>
+        </div>
+        <p class="text-[10px] text-gray-400">storynv & Premium Invoice Generator</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-950/80 text-emerald-300 border border-emerald-800/80">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Sistem Siap
+      </span>
+    </div>
+  </header>
+
+  <!-- Main Workspace Layout -->
+  <div class="flex-1 flex flex-col lg:flex-row max-w-[1650px] w-full mx-auto p-4 md:p-6 lg:p-8 gap-8 items-start">
+    
+    <!-- Left Column: Settings & Form Editor -->
+    <aside class="w-full lg:w-[480px] flex-shrink-0 flex flex-col gap-6 bg-surface p-6 rounded-custom border border-border shadow-2xl max-h-[calc(100vh-120px)] overflow-y-auto">
+      
+      <!-- Logo Dropzone & Active Logo -->
+      <div>
+        <div class="flex justify-between items-center mb-2">
+          <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider">Logo Brand Studio</label>
+          <span class="text-[10px] text-brand font-medium">Aktif: Logo NV Default</span>
+        </div>
+        <div id="logo-dropzone" class="relative border-2 border-dashed border-gray-700 hover:border-brand rounded-custom p-4 flex flex-col items-center justify-center transition-all duration-150 cursor-pointer bg-black/50 hover:bg-brand/[0.02]">
+          <input type="file" id="logo-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept="image/*">
+          
+          <div id="logo-empty-state" class="hidden text-center">
+            <i data-lucide="camera" class="w-8 h-8 text-brand mx-auto mb-2"></i>
+            <span class="text-xs font-medium text-gray-300 block">Klik / Seret Gambar Logo Baru</span>
+            <span class="text-[9px] text-gray-500 block mt-1">Menggunakan Logo Default NV jika tidak diunggah</span>
+          </div>
+
+          <div id="logo-preview-container" class="w-full flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <img id="logo-preview-img" src="tambahkan judulN_20260708_013739_0000_2.png" class="h-10 w-10 object-contain rounded border border-brand/30 bg-black p-0.5" alt="Logo preview">
+              <div class="text-left">
+                <span class="text-xs font-medium text-gray-200 block truncate max-w-[180px]" id="logo-filename">NV Logo (Official)</span>
+                <span class="text-[10px] text-emerald-400 block">Logo Aktif</span>
+              </div>
+            </div>
+            <button type="button" id="remove-logo-btn" class="p-1.5 text-gray-400 hover:text-rose-500 rounded-md hover:bg-rose-950/30 transition-colors" title="Reset ke logo standar">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <hr class="border-border">
+
+      <!-- Invoice Metadata -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider">Status & Detail Nota</label>
+          <!-- Status Toggle Buttons -->
+          <div class="flex items-center gap-1 bg-black/60 p-1 rounded-lg border border-border">
+            <button id="status-paid-btn" onclick="toggleStatus('PAID')" class="px-3 py-1 text-xs font-bold rounded-md transition-all-150 bg-emerald-600 text-white shadow-sm">LUNAS</button>
+            <button id="status-unpaid-btn" onclick="toggleStatus('UNPAID')" class="px-3 py-1 text-xs font-bold rounded-md transition-all-150 text-gray-400 hover:text-white">BELUM LUNAS</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-medium text-gray-400 mb-1">Nomor Nota / Invoice</label>
+            <input type="text" id="input-invoice-number" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand" placeholder="NV/2026/013">
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-gray-400 mb-1">Mata Uang</label>
+            <select id="input-currency" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand">
+              <option value="IDR">Rupiah (Rp)</option>
+              <option value="USD">USD ($)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-medium text-gray-400 mb-1">Tanggal Terbit</label>
+            <input type="date" id="input-issue-date" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand">
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-gray-400 mb-1">Tanggal Event / Pelunasan</label>
+            <input type="date" id="input-due-date" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand">
+          </div>
+        </div>
+      </div>
+
+      <hr class="border-border">
+
+      <!-- Seller Info (Contact Info Updated) -->
+      <div class="space-y-3">
+        <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider">Detail Studio (Penjual)</label>
+        <div>
+          <input type="text" id="input-seller-name" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand" placeholder="Nama Studio">
+        </div>
+        <div>
+          <textarea id="input-seller-address" rows="2" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand" placeholder="Alamat Studio"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-medium text-gray-400 mb-1">Email Contact</label>
+            <input type="email" id="input-seller-email" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand" placeholder="noeticvisual@gmail.com">
+          </div>
+          <div>
+            <label class="block text-[10px] font-medium text-gray-400 mb-1">No. Telepon / WhatsApp</label>
+            <input type="text" id="input-seller-phone" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand" placeholder="089504693849">
+          </div>
+        </div>
+      </div>
+
+      <hr class="border-border">
+
+      <!-- Customer Directory & Selection -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider">Klien (Ditujukan Kepada)</label>
+          <button type="button" onclick="saveAsNewCustomer()" class="text-xs text-brand hover:text-brand-hover font-bold flex items-center gap-1 transition-colors">
+            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Simpan Klien
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-medium text-gray-400 mb-1">Daftar Klien Tersimpan</label>
+          <select id="customer-dropdown" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand">
+            <!-- Dynamically populated -->
+          </select>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <input type="text" id="input-customer-name" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand" placeholder="Nama Klien / Pasangan">
+          </div>
+          <div>
+            <textarea id="input-customer-address" rows="2" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand" placeholder="Alamat Klien / Lokasi Event"></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <input type="email" id="input-customer-email" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand" placeholder="email@klien.com">
+            <input type="text" id="input-customer-phone" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand" placeholder="No HP Klien">
+          </div>
+        </div>
+      </div>
+
+      <hr class="border-border">
+
+      <!-- Quick Package Generator & Dynamic Line Items -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider">Daftar Paket & Layanan</label>
+            <p class="text-[9px] text-gray-400">Pilih cepat layanan & tier paket di bawah ini</p>
+          </div>
+          <button type="button" onclick="addLineItem()" class="text-xs text-brand hover:text-brand-hover font-bold flex items-center gap-1 transition-colors">
+            <i data-lucide="plus" class="w-4 h-4"></i> Tambah manual
+          </button>
+        </div>
+
+        <!-- Service & Tier Selector Quick Action Bar -->
+        <div class="p-3 bg-black/80 rounded-lg border border-border space-y-3">
+          <span class="text-[10px] font-bold text-brand uppercase tracking-wider block">Quick Presets (Generator Paket)</span>
+          
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[9px] text-gray-400 mb-1">Pilih Layanan Jasa</label>
+              <select id="preset-service" class="w-full px-2 py-1.5 text-xs bg-surface border border-border rounded text-white focus:outline-none focus:border-brand">
+                <option value="Self Portrait">Self Portrait</option>
+                <option value="Graduation">Graduation</option>
+                <option value="Couple Session">Couple Session</option>
+                <option value="Group / Event">Group / Event</option>
+                <option value="Produk / Building">Produk / Building</option>
+                <option value="Candid Wedding">Candid Wedding</option>
+                <option value="Prewedding">Prewedding</option>
+                <option value="Wedding" selected>Wedding</option>
+                <option value="Editing Services">Editing Services</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[9px] text-gray-400 mb-1">Pilih Tier Paket</label>
+              <select id="preset-tier" class="w-full px-2 py-1.5 text-xs bg-surface border border-border rounded text-white focus:outline-none focus:border-brand">
+                <option value="Silver">Silver Package</option>
+                <option value="Gold" selected>Gold Package</option>
+                <option value="Platinum">Platinum Package</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="button" onclick="addPresetPackage()" class="w-full py-2 px-3 bg-brand/20 hover:bg-brand/30 border border-brand/40 text-brand text-xs font-semibold rounded transition-colors flex items-center justify-center gap-2">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+            <span>Tambahkan Paket Pilihan Ke Invoice</span>
+          </button>
+        </div>
+
+        <!-- Dynamic Items Container -->
+        <div id="line-items-container" class="space-y-3">
+          <!-- Dynamic Form Elements Generated here -->
+        </div>
+      </div>
+
+      <hr class="border-border">
+
+      <!-- Bank Nagari Payment Terms & Notes -->
+      <div class="space-y-3">
+        <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider">Catatan Transaksi & Pembayaran</label>
+        <div>
+          <label class="block text-[11px] font-medium text-gray-400 mb-1">Instruksi Rekening & Syarat Ketentuan</label>
+          <textarea id="input-notes" rows="4" class="w-full px-3 py-2 text-sm bg-black/70 border border-border rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand leading-relaxed" placeholder="Instruksi Bank Nagari & Syarat Ketentuan..."></textarea>
+        </div>
+      </div>
+
+      <!-- Action Footer -->
+      <div class="sticky bottom-0 bg-surface pt-4 border-t border-border">
+        <button id="download-pdf-btn" onclick="exportToPDF()" class="w-full bg-gradient-to-r from-brand via-[#D4B890] to-brand hover:opacity-95 text-black py-3.5 px-4 rounded-custom font-bold text-sm flex items-center justify-center gap-2 transition-all duration-150 shadow-xl shadow-brand/10 active:scale-[0.98]">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Unduh Invoice Elegant (PDF)</span>
+        </button>
+      </div>
+
+    </aside>
+
+    <!-- Right Column: Interactive Real-time Elegant Dark A4 Preview Sheet -->
+    <main class="flex-1 w-full overflow-y-visible flex justify-center">
+      <div class="preview-container w-full flex justify-center">
+        
+        <!-- Elegant Black Luxury A4 Page Sheet -->
+        <div id="invoice-preview" class="invoice-a4-preview bg-[#0D0D10] p-12 flex flex-col justify-between text-gray-200 tracking-tight text-[13px] leading-relaxed relative border border-[#232328]">
+          
+          <!-- Inner Page Content Wrapper -->
+          <div>
+            <!-- Gold Accent Gradient Top Border -->
+            <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#8C6D41] via-[#C5A880] to-[#E6D5B8]"></div>
+            
+            <!-- Invoice Top Header (Official NV Logo + Header) -->
+            <div class="flex justify-between items-start mb-10 pt-4">
+              <div class="flex items-center gap-4 max-w-[62%]">
+                <!-- Logo container with custom NV Logo image -->
+                <div id="preview-logo-container" class="flex items-center justify-center flex-shrink-0">
+                  <img id="preview-logo-img" src="tambahkan judulN_20260708_013739_0000_2.png" class="h-16 w-auto object-contain rounded border border-brand/40 bg-black p-1 shadow-lg" alt="noetic.visual logo">
+                </div>
+                
+                <div id="preview-seller-details" class="ml-1">
+                  <h2 id="preview-seller-name" class="text-xl font-bold text-white font-serif tracking-wide leading-tight">noetic.visual</h2>
+                  <p class="text-[9.5px] text-[#C5A880] tracking-widest font-sans uppercase font-bold mt-0.5">storynv</p>
+                  <p id="preview-seller-address" class="text-[11px] text-gray-400 mt-2 whitespace-pre-line leading-relaxed">Batusangkar, Sumatera Barat, Indonesia</p>
+                  <p id="preview-seller-contact" class="text-[11px] text-gray-300 mt-1 font-mono">noeticvisual@gmail.com • 089504693849</p>
+                </div>
+              </div>
+              
+              <div class="text-right">
+                <div class="flex items-center justify-end gap-2 mb-2">
+                  <span id="preview-status-badge" class="px-3 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded bg-rose-950/80 text-rose-300 border border-rose-800">
+                    BELUM LUNAS
+                  </span>
+                </div>
+                <h1 class="text-2xl font-bold tracking-widest text-white font-serif uppercase">FAKTUR INVOICE</h1>
+                <p id="preview-invoice-number" class="text-xs font-bold text-[#C5A880] tracking-wider mt-1 font-mono">NV/2026/013</p>
+              </div>
+            </div>
+
+            <!-- Meta Information Dark Grid Box -->
+            <div class="grid grid-cols-4 gap-4 bg-[#141418] p-4 rounded-custom border border-[#26262E] mb-8">
+              <div>
+                <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Tanggal Terbit</p>
+                <p id="preview-issue-date" class="font-semibold text-white mt-1">27 September 2026</p>
+              </div>
+              <div>
+                <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Tanggal Event</p>
+                <p id="preview-due-date" class="font-semibold text-[#C5A880] mt-1">11 Oktober 2026</p>
+              </div>
+              <div>
+                <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Mata Uang</p>
+                <p id="preview-currency" class="font-semibold text-white mt-1">Rupiah (IDR)</p>
+              </div>
+              <div>
+                <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Metode Transfer</p>
+                <p class="font-semibold text-gray-200 mt-1">Bank Nagari</p>
+              </div>
+            </div>
+
+            <!-- Client Info Area -->
+            <div class="mb-8">
+              <h3 class="text-[9px] font-bold text-[#C5A880] uppercase tracking-widest mb-2">Ditujukan Kepada Klien</h3>
+              <div class="max-w-[460px] break-words">
+                <p id="preview-customer-name" class="text-base font-bold text-white font-serif">Klien Premium / Pasangan Bahagia</p>
+                <p id="preview-customer-address" class="text-xs text-gray-300 mt-1.5 whitespace-pre-line leading-relaxed">Lokasi Resepsi / Kediaman Utama Klien, Padang</p>
+                <p id="preview-customer-contact" class="text-xs text-gray-400 mt-1 font-mono">klien.noetic@gmail.com • 0812-3456-7890</p>
+              </div>
+            </div>
+
+            <!-- Packages and Down Payments Table -->
+            <table class="w-full text-left border-collapse mb-8 table-fixed">
+              <thead>
+                <tr class="border-b border-[#2C2C35] text-gray-400 font-bold text-[9px] uppercase tracking-wider bg-[#121216]">
+                  <th class="py-3 px-3 w-[45%] rounded-l">Layanan / Paket Dokumentasi</th>
+                  <th class="py-3 px-3 text-right w-[18%]">Harga Paket</th>
+                  <th class="py-3 px-3 text-right w-[17%]">Uang Muka (DP)</th>
+                  <th class="py-3 px-3 text-right w-[20%] rounded-r">Sisa Pembayaran</th>
+                </tr>
+              </thead>
+              <tbody id="preview-items-body" class="divide-y divide-[#1A1A22]">
+                <!-- Dynamically Populated Rows -->
+              </tbody>
+            </table>
+
+          </div>
+
+          <!-- Bottom Summary and Payment Terms Area -->
+          <div>
+            <div class="grid grid-cols-12 gap-8 pt-6 border-t border-[#26262E]">
+              
+              <!-- Payment Bank Nagari Details & Terbilang -->
+              <div class="col-span-7 flex flex-col justify-between">
+                <div>
+                  <h4 class="text-[9px] font-bold text-[#C5A880] uppercase tracking-widest mb-2">Instruksi Pembayaran & Bank</h4>
+                  <p id="preview-notes" class="text-xs text-gray-300 whitespace-pre-line leading-relaxed bg-[#141418] p-3 rounded-lg border border-[#22222B]">
+                    Pembayaran ditransfer melalui Bank Nagari 03030210022066 a/n Habibullah
+                  </p>
+                </div>
+                
+                <!-- Word Representation of Total Remaining Payment -->
+                <div class="mt-4 bg-[#141418] p-3.5 rounded-lg border border-[#22222B]">
+                  <p class="text-[8px] font-bold text-gray-400 uppercase tracking-widest mb-1" id="terbilang-header">Terbilang (Sisa Pembayaran)</p>
+                  <p id="preview-terbilang" class="text-xs italic font-medium text-[#D4B890] capitalize leading-relaxed">
+                    Nol rupiah.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Financial Totals Panel -->
+              <div class="col-span-5 text-right space-y-2.5">
+                <div class="flex justify-between text-xs text-gray-400">
+                  <span>Total Harga Paket:</span>
+                  <span id="preview-total-harga" class="font-medium text-white font-mono">Rp0</span>
+                </div>
+                <div class="flex justify-between text-xs text-gray-400">
+                  <span>Total Uang Muka (DP):</span>
+                  <span id="preview-total-dp" class="font-medium text-emerald-400 font-mono">Rp0</span>
+                </div>
+                <!-- Highlight Remaining Balance Bar -->
+                <div class="border-t border-[#2C2C35] my-2 pt-3 flex justify-between items-baseline bg-black/40 p-2.5 rounded border border-brand/20">
+                  <span class="text-xs font-bold text-white uppercase tracking-wider">Sisa Pembayaran:</span>
+                  <span id="preview-sisa-pembayaran" class="text-base font-bold text-[#C5A880] font-mono">Rp0</span>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Footer Section -->
+            <footer class="mt-10 pt-5 border-t border-[#1C1C22] flex items-center justify-between text-[9px] text-gray-500 uppercase tracking-widest">
+              <p>Generated by noetic.visual studio. All Rights Reserved.</p>
+              <p class="font-bold text-[#C5A880]">@noetic.visual</p>
+            </footer>
+          </div>
+
+        </div>
+        
+      </div>
+    </main>
+
+  </div>
+
+  <!-- JavaScript Application Controller -->
+  <script>
+    // Application State Object
+    const state = {
+      logo: 'tambahkan judulN_20260708_013739_0000_2.png', 
+      logoFilename: 'NV Logo (Official)',
+      invoiceNo: 'NV/2026/013',
+      currency: 'IDR',
+      status: 'UNPAID', // BELUM LUNAS as default
+      issueDate: '',
+      dueDate: '',
+      
+      seller: {
+        name: 'noetic.visual',
+        address: 'Batusangkar, Sumatera Barat, Indonesia',
+        email: 'noeticvisual@gmail.com',
+        phone: '089504693849'
+      },
+      
+      customer: {
+        name: 'Klien Premium / Pasangan Bahagia',
+        address: 'Lokasi Resepsi / Kediaman Utama Klien, Padang',
+        email: 'klien.noetic@gmail.com',
+        phone: '0812-3456-7890'
+      },
+      
+      // Default Items initialized with services & tiers
+      items: [
+        { id: 1, paket: 'Wedding - Gold Package (Cinematic Story)', harga: 7500000, dp: 2500000 },
+        { id: 2, paket: 'Candid Wedding - Silver Package', harga: 2500000, dp: 1000000 }
+      ],
+      
+      notes: 'Instruksi Pembayaran & Ketentuan:\n1. Transfer hanya melalui Bank Nagari 03030210022066 a/n Habibullah.\n2. Uang Muka (DP) minimal 30% dari total harga paket.\n3. Uang Muka (DP) yang telah dibayarkan tidak dapat dikembalikan.\n4. Pelunasan sisa pembayaran dilakukan paling lambat H-3 sebelum event.\n5. Peringatan: Link Google Drive penyampaian file/hasil foto & video HANYA BERLAKU SELAMA 1 BULAN sejak pengiriman.'
+    };
+
+    // Client Directory
+    let clientDirectory = [
+      {
+        id: 'c1',
+        name: 'Klien Premium / Pasangan Bahagia',
+        address: 'Lokasi Resepsi / Kediaman Utama Klien, Padang',
+        email: 'klien.noetic@gmail.com',
+        phone: '0812-3456-7890'
+      },
+      {
+        id: 'c2',
+        name: 'Graduation Group Session',
+        address: 'Kampus Universitas Andalas, Padang',
+        email: 'grad.noetic@gmail.com',
+        phone: '0823-8899-1122'
+      },
+      {
+        id: 'custom',
+        name: '',
+        address: '',
+        email: '',
+        phone: ''
+      }
+    ];
+
+    // Initialize application state
+    window.addEventListener('DOMContentLoaded', () => {
+      const now = new Date();
+      const issueString = now.toISOString().substring(0, 10);
+      
+      const fourteenDaysLater = new Date();
+      fourteenDaysLater.setDate(now.getDate() + 14);
+      const dueString = fourteenDaysLater.toISOString().substring(0, 10);
+
+      state.issueDate = issueString;
+      state.dueDate = dueString;
+
+      // Fill Input fields
+      document.getElementById('input-invoice-number').value = state.invoiceNo;
+      document.getElementById('input-currency').value = state.currency;
+      document.getElementById('input-issue-date').value = state.issueDate;
+      document.getElementById('input-due-date').value = state.dueDate;
+      document.getElementById('input-notes').value = state.notes;
+
+      document.getElementById('input-seller-name').value = state.seller.name;
+      document.getElementById('input-seller-address').value = state.seller.address;
+      document.getElementById('input-seller-email').value = state.seller.email;
+      document.getElementById('input-seller-phone').value = state.seller.phone;
+
+      bindFormControls();
+      renderClientSelectOptions();
+      renderLineItemsEditor();
+      toggleStatus(state.status);
+      
+      updatePreview();
+      lucide.createIcons();
+    });
+
+    function formatMoney(amount, currencyCode) {
+      const roundedAmount = Math.round(amount);
+      if (currencyCode === 'IDR') {
+        return 'Rp' + roundedAmount.toLocaleString('id-ID');
+      } else {
+        return '$' + roundedAmount.toLocaleString('en-US');
+      }
+    }
+
+    function triggerToast(message) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-message');
+      toastMsg.innerText = message;
+      
+      toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+        toast.classList.remove('translate-y-0', 'opacity-100');
+      }, 3000);
+    }
+
+    function renderClientSelectOptions() {
+      const dropdown = document.getElementById('customer-dropdown');
+      dropdown.innerHTML = '';
+      
+      clientDirectory.forEach(client => {
+        const option = document.createElement('option');
+        option.value = client.id;
+        option.textContent = client.name ? client.name : '[Tambah Klien Baru]';
+        dropdown.appendChild(option);
+      });
+
+      document.getElementById('input-customer-name').value = state.customer.name;
+      document.getElementById('input-customer-address').value = state.customer.address;
+      document.getElementById('input-customer-email').value = state.customer.email;
+      document.getElementById('input-customer-phone').value = state.customer.phone;
+    }
+
+    function bindFormControls() {
+      document.getElementById('input-invoice-number').addEventListener('input', (e) => {
+        state.invoiceNo = e.target.value;
+        updatePreview();
+      });
+      document.getElementById('input-currency').addEventListener('change', (e) => {
+        state.currency = e.target.value;
+        updatePreview();
+      });
+      document.getElementById('input-issue-date').addEventListener('input', (e) => {
+        state.issueDate = e.target.value;
+        updatePreview();
+      });
+      document.getElementById('input-due-date').addEventListener('input', (e) => {
+        state.dueDate = e.target.value;
+        updatePreview();
+      });
+
+      // Seller Controls
+      document.getElementById('input-seller-name').addEventListener('input', (e) => {
+        state.seller.name = e.target.value;
+        updatePreview();
+      });
+      document.getElementById('input-seller-address').addEventListener('input', (e) => {
+        state.seller.address = e.target.value;
+        updatePreview();
+      });
+      document.getElementById('input-seller-email').addEventListener('input', (e) => {
+        state.seller.email = e.target.value;
+        updatePreview();
+      });
+      document.getElementById('input-seller-phone').addEventListener('input', (e) => {
+        state.seller.phone = e.target.value;
+        updatePreview();
+      });
+
+      // Customer Dropdown Handler
+      document.getElementById('customer-dropdown').addEventListener('change', (e) => {
+        const selectedId = e.target.value;
+        const found = clientDirectory.find(c => c.id === selectedId);
+        if (found) {
+          state.customer.name = found.name;
+          state.customer.address = found.address;
+          state.customer.email = found.email;
+          state.customer.phone = found.phone;
+          
+          document.getElementById('input-customer-name').value = found.name;
+          document.getElementById('input-customer-address').value = found.address;
+          document.getElementById('input-customer-email').value = found.email;
+          document.getElementById('input-customer-phone').value = found.phone;
+          updatePreview();
+        }
+      });
+
+      ['name', 'address', 'email', 'phone'].forEach(field => {
+        document.getElementById(`input-customer-${field}`).addEventListener('input', (e) => {
+          state.customer[field] = e.target.value;
+          document.getElementById('customer-dropdown').value = 'custom';
+          clientDirectory.find(c => c.id === 'custom')[field] = e.target.value;
+          updatePreview();
+        });
+      });
+
+      // Notes Input
+      document.getElementById('input-notes').addEventListener('input', (e) => {
+        state.notes = e.target.value;
+        updatePreview();
+      });
+
+      // Logo Input Handler
+      const logoInput = document.getElementById('logo-input');
+      const dropzone = document.getElementById('logo-dropzone');
+
+      ['dragenter', 'dragover'].forEach(eventName => {
+        dropzone.addEventListener(eventName, () => dropzone.classList.add('border-brand', 'bg-brand/[0.05]'), false);
+      });
+      ['dragleave', 'drop'].forEach(eventName => {
+        dropzone.addEventListener(eventName, () => dropzone.classList.remove('border-brand', 'bg-brand/[0.05]'), false);
+      });
+
+      logoInput.addEventListener('change', handleLogoUpload);
+      document.getElementById('remove-logo-btn').addEventListener('click', resetLogoToDefault);
+    }
+
+    function saveAsNewCustomer() {
+      if (!state.customer.name.trim()) {
+        triggerToast("Harap isi nama klien terlebih dahulu!");
+        return;
+      }
+
+      const newId = 'client_' + Date.now();
+      const clientRecord = {
+        id: newId,
+        name: state.customer.name,
+        address: state.customer.address,
+        email: state.customer.email,
+        phone: state.customer.phone
+      };
+
+      clientDirectory.splice(clientDirectory.length - 1, 0, clientRecord);
+      renderClientSelectOptions();
+      document.getElementById('customer-dropdown').value = newId;
+      triggerToast("Klien Baru Disimpan!");
+    }
+
+    function handleLogoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      if (!file.type.startsWith('image/')) {
+        triggerToast('Format berkas salah. Harap upload gambar logo!');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        state.logo = event.target.result;
+        state.logoFilename = file.name;
+        
+        document.getElementById('logo-preview-img').src = state.logo;
+        document.getElementById('logo-filename').innerText = file.name;
+        document.getElementById('preview-logo-img').src = state.logo;
+        
+        updatePreview();
+        triggerToast('Logo Kustom Berhasil Diunggah!');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetLogoToDefault(e) {
+      e.stopPropagation();
+      state.logo = 'tambahkan judulN_20260708_013739_0000_2.png';
+      state.logoFilename = 'NV Logo (Official)';
+      
+      document.getElementById('logo-preview-img').src = state.logo;
+      document.getElementById('logo-filename').innerText = state.logoFilename;
+      document.getElementById('preview-logo-img').src = state.logo;
+      
+      document.getElementById('logo-input').value = '';
+      updatePreview();
+      triggerToast('Logo dikembalikan ke NV Official Logo');
+    }
+
+    function toggleStatus(status) {
+      state.status = status;
+      const paidBtn = document.getElementById('status-paid-btn');
+      const unpaidBtn = document.getElementById('status-unpaid-btn');
+      
+      if (status === 'PAID') {
+        paidBtn.className = "px-4 py-1 text-xs font-bold rounded-md transition-all-150 bg-emerald-600 text-white shadow-sm";
+        unpaidBtn.className = "px-4 py-1 text-xs font-bold rounded-md transition-all-150 text-gray-400 hover:text-white";
+      } else {
+        paidBtn.className = "px-4 py-1 text-xs font-bold rounded-md transition-all-150 text-gray-400 hover:text-white";
+        unpaidBtn.className = "px-4 py-1 text-xs font-bold rounded-md transition-all-150 bg-rose-600 text-white shadow-sm";
+      }
+      
+      updatePreview();
+    }
+
+    // Add preset package based on selected Service & Tier
+    function addPresetPackage() {
+      const service = document.getElementById('preset-service').value;
+      const tier = document.getElementById('preset-tier').value;
+
+      // Default estimated prices based on tier for convenience
+      let defaultHarga = 3000000;
+      let defaultDp = 1000000;
+
+      if (tier === 'Silver') {
+        defaultHarga = service.includes('Wedding') ? 5000000 : 1500000;
+        defaultDp = defaultHarga * 0.3;
+      } else if (tier === 'Gold') {
+        defaultHarga = service.includes('Wedding') ? 8500000 : 3000000;
+        defaultDp = defaultHarga * 0.3;
+      } else if (tier === 'Platinum') {
+        defaultHarga = service.includes('Wedding') ? 14000000 : 5500000;
+        defaultDp = defaultHarga * 0.3;
+      }
+
+      const newItem = {
+        id: Date.now(),
+        paket: `${service} - ${tier} Package`,
+        harga: defaultHarga,
+        dp: defaultDp
+      };
+
+      state.items.push(newItem);
+      renderLineItemsEditor();
+      updatePreview();
+      triggerToast(`Paket "${service} - ${tier}" Ditambahkan!`);
+    }
+
+    function addLineItem() {
+      const newItem = {
+        id: Date.now(),
+        paket: '',
+        harga: 0,
+        dp: 0
+      };
+      state.items.push(newItem);
+      renderLineItemsEditor();
+      updatePreview();
+    }
+
+    function removeLineItem(id) {
+      if (state.items.length <= 1) {
+        state.items = [{ id: Date.now(), paket: '', harga: 0, dp: 0 }];
+      } else {
+        state.items = state.items.filter(item => item.id !== id);
+      }
+      renderLineItemsEditor();
+      updatePreview();
+    }
+
+    function updateRowValue(id, key, value) {
+      const item = state.items.find(i => i.id === id);
+      if (item) {
+        if (key === 'paket') {
+          item.paket = value;
+        } else {
+          const parsed = parseFloat(value);
+          item[key] = isNaN(parsed) ? 0 : parsed;
+        }
+        updatePreview();
+      }
+    }
+
+    function renderLineItemsEditor() {
+      const container = document.getElementById('line-items-container');
+      container.innerHTML = '';
+
+      state.items.forEach(item => {
+        const itemRow = document.createElement('div');
+        itemRow.className = "bg-black/60 p-3.5 rounded-lg border border-border relative group transition-all duration-150";
+        itemRow.innerHTML = `
+          <div class="space-y-3">
+            <div>
+              <label class="block text-[9px] font-bold text-gray-400 uppercase mb-1">Nama Layanan / Paket Jasa</label>
+              <input type="text" class="w-full px-2.5 py-1.5 text-xs font-medium bg-black border border-border rounded text-white focus:outline-none focus:ring-1 focus:ring-brand" placeholder="Contoh: Wedding - Gold Package" value="${item.paket}" oninput="updateRowValue(${item.id}, 'paket', this.value)">
+            </div>
+            <div class="grid grid-cols-12 gap-3">
+              <div class="col-span-5">
+                <label class="block text-[9px] font-bold text-gray-400 uppercase mb-1">Harga Paket (Rp)</label>
+                <input type="number" min="0" class="w-full px-2 py-1.5 text-xs bg-black border border-border rounded text-white focus:outline-none focus:ring-1 focus:ring-brand" value="${item.harga}" oninput="updateRowValue(${item.id}, 'harga', this.value)">
+              </div>
+              <div class="col-span-5">
+                <label class="block text-[9px] font-bold text-gray-400 uppercase mb-1">Uang Muka (DP)</label>
+                <input type="number" min="0" class="w-full px-2 py-1.5 text-xs bg-black border border-border rounded text-white focus:outline-none focus:ring-1 focus:ring-brand" value="${item.dp}" oninput="updateRowValue(${item.id}, 'dp', this.value)">
+              </div>
+              <div class="col-span-2 flex items-end justify-center">
+                <button type="button" onclick="removeLineItem(${item.id})" class="p-2 text-gray-500 hover:text-rose-500 rounded hover:bg-rose-950/30 transition-colors" title="Hapus Paket">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+        container.appendChild(itemRow);
+      });
+      lucide.createIcons();
+    }
+
+    function updatePreview() {
+      document.getElementById('preview-invoice-number').innerText = state.invoiceNo || 'NTC/—';
+      
+      const statusBadge = document.getElementById('preview-status-badge');
+      if (state.status === 'PAID') {
+        statusBadge.innerText = 'LUNAS';
+        statusBadge.className = 'px-3 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded bg-emerald-950/90 text-emerald-300 border border-emerald-800';
+      } else {
+        statusBadge.innerText = 'BELUM LUNAS';
+        statusBadge.className = 'px-3 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded bg-rose-950/90 text-rose-300 border border-rose-800';
+      }
+
+      document.getElementById('preview-issue-date').innerText = formatDateStr(state.issueDate);
+      document.getElementById('preview-due-date').innerText = formatDateStr(state.dueDate);
+      
+      document.getElementById('preview-currency').innerText = state.currency === 'IDR' ? 'Rupiah (IDR)' : 'US Dollar (USD)';
+
+      document.getElementById('preview-seller-name').innerText = state.seller.name || 'noetic.visual';
+      document.getElementById('preview-seller-address').innerText = state.seller.address || 'Batusangkar, Sumatera Barat';
+      document.getElementById('preview-seller-contact').innerText = `${state.seller.email || 'noeticvisual@gmail.com'} • ${state.seller.phone || '089504693849'}`;
+
+      document.getElementById('preview-customer-name').innerText = state.customer.name || 'Nama Klien';
+      document.getElementById('preview-customer-address').innerText = state.customer.address || 'Alamat Klien';
+      document.getElementById('preview-customer-contact').innerText = `${state.customer.email || 'klien@gmail.com'} • ${state.customer.phone || '-'}`;
+
+      document.getElementById('preview-notes').innerText = state.notes || 'Catatan transaksi kosong.';
+
+      const tableBody = document.getElementById('preview-items-body');
+      tableBody.innerHTML = '';
+
+      let totalHarga = 0;
+      let totalDP = 0;
+
+      const validItems = state.items.filter(item => item.paket.trim() !== '' || item.harga > 0);
+
+      if (validItems.length === 0) {
+        const emptyTr = document.createElement('tr');
+        emptyTr.className = "border-b border-[#1A1A22] text-gray-500 italic";
+        emptyTr.innerHTML = `
+          <td class="py-4 px-3 text-xs">Belum ada daftar paket layanan yang dimasukkan</td>
+          <td class="py-4 px-3 text-right text-xs">Rp0</td>
+          <td class="py-4 px-3 text-right text-xs">Rp0</td>
+          <td class="py-4 px-3 text-right text-xs font-bold text-[#C5A880]">Rp0</td>
+        `;
+        tableBody.appendChild(emptyTr);
+      } else {
+        validItems.forEach(item => {
+          const sisaPembayaranBaris = item.harga - item.dp;
+          totalHarga += item.harga;
+          totalDP += item.dp;
+
+          const tr = document.createElement('tr');
+          tr.className = "border-b border-[#1A1A22] text-gray-200 hover:bg-[#121217]";
+          tr.innerHTML = `
+            <td class="py-3.5 px-3 text-xs font-semibold text-white break-words whitespace-normal">
+              ${item.paket}
+            </td>
+            <td class="py-3.5 px-3 text-right text-xs text-gray-300 font-mono">${formatMoney(item.harga, state.currency)}</td>
+            <td class="py-3.5 px-3 text-right text-xs text-emerald-400 font-mono">${formatMoney(item.dp, state.currency)}</td>
+            <td class="py-3.5 px-3 text-right text-xs font-bold text-[#C5A880] font-mono">${formatMoney(sisaPembayaranBaris, state.currency)}</td>
+          `;
+          tableBody.appendChild(tr);
+        });
+      }
+
+      const totalSisaPembayaran = totalHarga - totalDP;
+
+      document.getElementById('preview-total-harga').innerText = formatMoney(totalHarga, state.currency);
+      document.getElementById('preview-total-dp').innerText = formatMoney(totalDP, state.currency);
+      document.getElementById('preview-sisa-pembayaran').innerText = formatMoney(totalSisaPembayaran, state.currency);
+
+      const terbilangLabel = document.getElementById('terbilang-header');
+      const terbilangPreview = document.getElementById('preview-terbilang');
+      
+      terbilangLabel.innerText = "Terbilang (Sisa Pembayaran)";
+      terbilangPreview.innerText = getTerbilangRupiah(totalSisaPembayaran, state.currency);
+    }
+
+    function formatDateStr(dateString) {
+      if (!dateString) return '—';
+      const options = { year: 'numeric', month: 'long', day: 'numeric' };
+      const d = new Date(dateString);
+      return isNaN(d.getTime()) ? dateString : d.toLocaleDateString('id-ID', options);
+    }
+
+    // Indonesian Terbilang Converter
+    function getTerbilangRupiah(number, currency) {
+      const rounded = Math.round(number);
+      if (rounded === 0) return "Nol " + (currency === 'IDR' ? 'rupiah' : 'dolar');
+
+      const bilangan = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
+      
+      function parse(num) {
+        if (num < 12) {
+          return bilangan[num];
+        } else if (num < 20) {
+          return parse(num - 10) + " belas";
+        } else if (num < 100) {
+          return parse(Math.floor(num / 10)) + " puluh " + parse(num % 10);
+        } else if (num < 200) {
+          return "seratus " + parse(num - 100);
+        } else if (num < 1000) {
+          return parse(Math.floor(num / 100)) + " ratus " + parse(num % 100);
+        } else if (num < 2000) {
+          return "seribu " + parse(num - 1000);
+        } else if (num < 1000000) {
+          return parse(Math.floor(num / 1000)) + " ribu " + parse(num % 1000);
+        } else if (num < 1000000000) {
+          return parse(Math.floor(num / 1000000)) + " juta " + parse(num % 1000000);
+        } else if (num < 1000000000000) {
+          return parse(Math.floor(num / 1000000000)) + " miliar " + parse(num % 1000000000);
+        }
+        return "";
+      }
+
+      const wordsStr = parse(rounded).replace(/\s+/g, ' ').trim();
+      const currencySuffix = currency === 'IDR' ? ' rupiah' : ' dolar';
+      return wordsStr.charAt(0).toUpperCase() + wordsStr.slice(1) + currencySuffix;
+    }
+
+    // High-Fidelity PDF Exporter
+    function exportToPDF() {
+      const button = document.getElementById('download-pdf-btn');
+      const originalText = button.innerHTML;
+      
+      button.disabled = true;
+      button.innerHTML = `
+        <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-black" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <span>Menyusun Berkas PDF Elegant...</span>
+      `;
+
+      const original = document.getElementById('invoice-preview');
+      const clone = original.cloneNode(true);
+
+      const container = document.createElement('div');
+      container.style.position = 'absolute';
+      container.style.left = '-9999px';
+      container.style.top = '-9999px';
+      container.style.width = '794px';
+      container.style.height = '1123px';
+      container.style.overflow = 'hidden';
+      
+      clone.style.width = '794px';
+      clone.style.height = '1123px';
+      clone.style.transform = 'none';
+      clone.style.boxShadow = 'none';
+      clone.style.margin = '0';
+      clone.style.padding = '48px';
+
+      container.appendChild(clone);
+      document.body.appendChild(container);
+
+      const opt = {
+        scale: 2, 
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#0D0D10',
+        logging: false,
+        width: 794,
+        height: 1123
+      };
+
+      document.fonts.ready.then(() => {
+        html2canvas(clone, opt).then(canvas => {
+          const imgData = canvas.toDataURL('image/png');
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF({
+            orientation: 'portrait',
+            unit: 'mm',
+            format: 'a4'
+          });
+
+          const pdfWidth = pdf.internal.pageSize.getWidth();
+          const pdfHeight = pdf.internal.pageSize.getHeight();
+          
+          pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+          
+          const fileNameString = `noetic_visual_${state.invoiceNo.replace(/\//g, '_')}.pdf`;
+          pdf.save(fileNameString);
+
+          document.body.removeChild(container);
+
+          button.innerHTML = `
+            <i data-lucide="check" class="w-4 h-4 text-black"></i>
+            <span>PDF Berhasil Diunduh ✓</span>
+          `;
+          triggerToast("Berkas PDF Invoice noetic.visual sukses diunduh!");
+
+          setTimeout(() => {
+            button.disabled = false;
+            button.innerHTML = originalText;
+            lucide.createIcons();
+          }, 3000);
+
+        }).catch(err => {
+          console.error("PDF generator error: ", err);
+          if (document.body.contains(container)) {
+            document.body.removeChild(container);
+          }
+          triggerToast("Gagal menyusun PDF. Silakan coba kembali.");
+          button.disabled = false;
+          button.innerHTML = originalText;
+          lucide.createIcons();
+        });
+      });
+    }
+  </script>
+</body>
+</html>

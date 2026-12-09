@@ -4,6 +4,8 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Eye,
+  FileText,
   ImagePlus,
   LogOut,
   Plus,
@@ -41,9 +43,11 @@ import { normalizePortalUrl } from '../utils/urlNormalizer';
 import { sanitizeWhatsAppNumber } from '../utils/bookingValidation';
 import { buildSeparatedStudioLinks, isVercelPreviewHostname } from '../utils/appRouting';
 import { AdminGalleryTab } from './AdminGalleryTab';
+import { AdminInvoiceTab } from './AdminInvoiceTab';
+import { BookingDetailModal } from './BookingDetailModal';
 import { EditorialImage } from './EditorialImage';
 
-type AdminTab = 'bookings' | 'gallery' | 'appearance' | 'packages' | 'portals';
+type AdminTab = 'bookings' | 'invoice' | 'gallery' | 'appearance' | 'packages' | 'portals';
 
 interface AdminDashboardViewProps {
   adminEmail: string;
@@ -110,6 +114,8 @@ export function AdminDashboardView({
   const [blockDateInput, setBlockDateInput] = useState('');
   const [blockNoteInput, setBlockNoteInput] = useState('');
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  const [invoicePrefillBooking, setInvoicePrefillBooking] = useState<BookingRecord | null>(null);
 
   // Settings & Portal form state
   const [draftSettings, setDraftSettings] = useState<SiteSettings>(settings);
@@ -213,14 +219,23 @@ export function AdminDashboardView({
     }
   };
 
-  const handleSaveAdminNote = async (id: string) => {
+  const handleSaveAdminNote = async (id: string, overrideNote?: string) => {
+    const nextNote = overrideNote !== undefined ? overrideNote : noteDrafts[id] ?? '';
     try {
-      const updated = await updateBooking(id, { admin_note: noteDrafts[id] ?? '' });
+      const updated = await updateBooking(id, { admin_note: nextNote });
       setBookings((prev) => prev.map((b) => (b.id === id ? updated : b)));
+      setNoteDrafts((prev) => ({ ...prev, [id]: updated.admin_note ?? nextNote }));
       showToast('success', `Catatan admin untuk ${updated.booking_code} disimpan.`);
     } catch {
       showToast('error', 'Gagal menyimpan catatan admin.');
     }
+  };
+
+  const handleCreateInvoiceFromBooking = (booking: BookingRecord) => {
+    setSelectedBookingId(null);
+    setInvoicePrefillBooking(booking);
+    setActiveTab('invoice');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleBlockDate = async (e: FormEvent) => {
@@ -451,6 +466,7 @@ export function AdminDashboardView({
             {(
               [
                 { id: 'bookings', label: 'Manajemen Booking' },
+                { id: 'invoice', label: 'Faktur Invoice' },
                 { id: 'gallery', label: 'Galeri & Foto Web' },
                 { id: 'appearance', label: 'Tampilan & Situs' },
                 { id: 'packages', label: 'Paket Fotografi' },
@@ -766,10 +782,15 @@ export function AdminDashboardView({
                             <span aria-hidden="true">·</span>
                             <span>{item.session_time}</span>
                           </div>
-                          <h2 className="mt-1 font-editorial text-2xl font-normal text-[#141413]">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBookingId(item.id)}
+                            className="mt-1 text-left font-editorial text-2xl font-normal text-[#141413] underline-offset-4 hover:text-[#8C5E3C] hover:underline cursor-pointer"
+                            title="Klik untuk melihat detail lengkap pemesanan"
+                          >
                             {item.client_name}
                             {item.partner_or_brand ? ` & ${item.partner_or_brand}` : ''}
-                          </h2>
+                          </button>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#5C5A55]">
                             {matchedPkg && (
                               <>
@@ -795,6 +816,24 @@ export function AdminDashboardView({
                           <span className="border border-[#141413]/20 bg-white px-2.5 py-1 text-xs font-medium text-[#141413]">
                             Status: {STATUS_LABELS[item.status]}
                           </span>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBookingId(item.id)}
+                            aria-label={`Detail pemesanan ${item.client_name}`}
+                            className="inline-flex items-center gap-1.5 border border-[#141413] bg-white px-2.5 py-1 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+                          >
+                            <Eye className="h-3 w-3 text-[#8C5E3C]" aria-hidden="true" />
+                            <span>Detail Pemesanan</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCreateInvoiceFromBooking(item)}
+                            aria-label={`Buat faktur invoice untuk ${item.client_name}`}
+                            className="inline-flex items-center gap-1.5 border border-[#141413]/25 bg-white px-2.5 py-1 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+                          >
+                            <FileText className="h-3 w-3 text-[#8C5E3C]" aria-hidden="true" />
+                            <span>Invoice</span>
+                          </button>
                           {waDigits && (
                             <a
                               href={`https://wa.me/${waDigits}`}
@@ -885,6 +924,18 @@ export function AdminDashboardView({
               </div>
             )}
           </div>
+        )}
+
+        {/* TAB 1B: INVOICE GENERATOR */}
+        {activeTab === 'invoice' && (
+          <AdminInvoiceTab
+            settings={settings}
+            bookings={bookings}
+            packages={packages}
+            prefillBooking={invoicePrefillBooking}
+            onPrefillConsumed={() => setInvoicePrefillBooking(null)}
+            onNotify={showToast}
+          />
         )}
 
         {/* TAB 2: PERSONAL GALLERY & WEB PHOTOS */}
@@ -1650,6 +1701,20 @@ export function AdminDashboardView({
           </form>
         )}
       </main>
+
+      <BookingDetailModal
+        booking={
+          selectedBookingId ? bookings.find((b) => b.id === selectedBookingId) ?? null : null
+        }
+        packages={packages}
+        vendorName={settings.vendor_name}
+        initialAdminNote={selectedBookingId ? noteDrafts[selectedBookingId] ?? '' : ''}
+        onClose={() => setSelectedBookingId(null)}
+        onSaveAdminNote={handleSaveAdminNote}
+        onStatusChange={handleStatusChange}
+        onCreateInvoice={handleCreateInvoiceFromBooking}
+        onCopyText={handleCopyLink}
+      />
     </div>
   );
 }
