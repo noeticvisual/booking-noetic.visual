@@ -17,6 +17,10 @@ import type {
 } from '../types/studio';
 import { getTodayWibDateString, parseIsoDateParts } from '../utils/dates';
 import { compressGalleryImageFile, isSafeImageSource } from '../utils/imageMedia';
+import {
+  resolveGoogleSheetWebhookUrl,
+  syncBookingToGoogleSheet,
+} from '../utils/googleSheetSync';
 import { readMediaKv, writeMediaKv } from './mediaStore';
 
 const STORAGE_KEYS = {
@@ -744,8 +748,7 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
       throw error;
     }
     const row = Array.isArray(data) ? data[0] : data;
-    notifyStudioSync('bookings');
-    return {
+    const receipt: BookingReceipt = {
       booking_code: row.booking_code,
       booking_date: row.booking_date,
       package_name: row.package_name,
@@ -754,6 +757,12 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
       session_time: input.session_time,
       event_location: input.event_location.trim(),
     };
+    const sheetUrl = resolveGoogleSheetWebhookUrl(
+      import.meta.env.VITE_GOOGLE_SHEET_WEBHOOK_URL as string | undefined
+    );
+    await syncBookingToGoogleSheet(receipt, input, { webhookUrl: sheetUrl });
+    notifyStudioSync('bookings');
+    return receipt;
   }
 
   // Local preview mode: mirror exact server RPC validation and partial unique index
@@ -809,8 +818,7 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
   };
 
   writeJsonStorage(STORAGE_KEYS.bookings, [record, ...all]);
-  notifyStudioSync('bookings');
-  return {
+  const localReceipt: BookingReceipt = {
     booking_code: record.booking_code,
     booking_date: record.booking_date,
     package_name: record.package_name,
@@ -819,6 +827,12 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
     session_time: record.session_time,
     event_location: record.event_location,
   };
+  const sheetUrl = resolveGoogleSheetWebhookUrl(
+    import.meta.env.VITE_GOOGLE_SHEET_WEBHOOK_URL as string | undefined
+  );
+  await syncBookingToGoogleSheet(localReceipt, input, { webhookUrl: sheetUrl });
+  notifyStudioSync('bookings');
+  return localReceipt;
 }
 
 export async function getAdminBookings(): Promise<BookingRecord[]> {
