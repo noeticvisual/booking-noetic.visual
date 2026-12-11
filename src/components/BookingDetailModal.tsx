@@ -10,6 +10,7 @@ import {
   MapPin,
   Package,
   Phone,
+  Trash2,
   User,
   X,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ interface BookingDetailModalProps {
   onClose: () => void;
   onSaveAdminNote: (bookingId: string, note: string) => Promise<void>;
   onStatusChange: (bookingId: string, status: BookingStatus) => Promise<void>;
+  onDeleteBooking: (booking: BookingRecord) => Promise<void>;
   onCreateInvoice: (booking: BookingRecord) => void;
   onCopyText: (value: string, label: string) => void;
 }
@@ -68,15 +70,20 @@ export function BookingDetailModal({
   onClose,
   onSaveAdminNote,
   onStatusChange,
+  onDeleteBooking,
   onCreateInvoice,
   onCopyText,
 }: BookingDetailModalProps) {
   const [noteDraft, setNoteDraft] = useState(initialAdminNote);
   const [savingNote, setSavingNote] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deletingBooking, setDeletingBooking] = useState(false);
 
   useEffect(() => {
     setNoteDraft(initialAdminNote);
+    setConfirmingDelete(false);
+    setDeletingBooking(false);
   }, [booking?.id, initialAdminNote]);
 
   useEffect(() => {
@@ -115,6 +122,16 @@ export function BookingDetailModal({
       await onStatusChange(booking.id, nextStatus);
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    setDeletingBooking(true);
+    try {
+      await onDeleteBooking(booking);
+    } finally {
+      setDeletingBooking(false);
+      setConfirmingDelete(false);
     }
   };
 
@@ -399,11 +416,45 @@ export function BookingDetailModal({
             {booking.status === 'cancelled' && (
               <button
                 type="button"
-                disabled={updatingStatus}
+                disabled={updatingStatus || deletingBooking}
                 onClick={() => handleStatusClick('pending')}
                 className="border border-[#141413]/25 bg-white px-3.5 py-2 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] disabled:opacity-50 cursor-pointer"
               >
                 Aktifkan Lagi
+              </button>
+            )}
+            {confirmingDelete ? (
+              <div className="flex flex-wrap items-center gap-2 border border-[#991B1B]/35 bg-[#FEF2F2] px-2.5 py-1.5 rounded-[2px]">
+                <span className="text-[11px] font-medium text-[#991B1B]">
+                  Hapus dari web? (Data Google Sheet tetap aman)
+                </span>
+                <button
+                  type="button"
+                  disabled={deletingBooking}
+                  onClick={handleConfirmDelete}
+                  className="bg-[#991B1B] px-2.5 py-1 text-[11px] font-medium text-white rounded-[2px] hover:bg-[#7F1D1D] disabled:opacity-50 cursor-pointer"
+                >
+                  {deletingBooking ? 'Menghapus...' : 'Ya, Hapus'}
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingBooking}
+                  onClick={() => setConfirmingDelete(false)}
+                  className="border border-[#141413]/25 bg-white px-2.5 py-1 text-[11px] font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+                >
+                  Batal
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={updatingStatus || deletingBooking}
+                onClick={() => setConfirmingDelete(true)}
+                aria-label={`Hapus booking ${booking.booking_code}`}
+                className="inline-flex items-center gap-1.5 border border-[#991B1B]/35 bg-white px-3.5 py-2 text-xs font-medium text-[#991B1B] rounded-[2px] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Hapus Booking</span>
               </button>
             )}
           </div>

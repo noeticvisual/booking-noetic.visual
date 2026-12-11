@@ -908,6 +908,28 @@ export async function updateBooking(
   return updatedRecord;
 }
 
+export async function deleteBooking(id: string): Promise<void> {
+  const sb = getSupabase();
+  if (sb) {
+    await assertSupabaseAdmin(sb);
+    const { error } = await sb.from('bookings').delete().eq('id', id);
+    if (error) throw error;
+    notifyStudioSync('bookings');
+    return;
+  }
+
+  assertLocalPreviewAdmin();
+  const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
+  const exists = all.some((b) => b.id === id);
+  if (!exists) throw new Error('BOOKING_NOT_FOUND');
+
+  writeJsonStorage(
+    STORAGE_KEYS.bookings,
+    all.filter((b) => b.id !== id)
+  );
+  notifyStudioSync('bookings');
+}
+
 export async function blockDateManually(date: string, note: string): Promise<BookingRecord> {
   if (!parseIsoDateParts(date)) {
     throw new Error('INVALID_OR_PAST_DATE');

@@ -16,6 +16,7 @@ import {
 import { DEFAULT_SITE_SETTINGS } from '../data/defaultSeed';
 import {
   blockDateManually,
+  deleteBooking,
   deletePackage,
   getAdminBookings,
   getAllPackages,
@@ -116,6 +117,8 @@ export function AdminDashboardView({
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [invoicePrefillBooking, setInvoicePrefillBooking] = useState<BookingRecord | null>(null);
+  const [confirmDeleteBookingId, setConfirmDeleteBookingId] = useState<string | null>(null);
+  const [deletingBookingId, setDeletingBookingId] = useState<string | null>(null);
 
   // Settings & Portal form state
   const [draftSettings, setDraftSettings] = useState<SiteSettings>(settings);
@@ -236,6 +239,35 @@ export function AdminDashboardView({
     setInvoicePrefillBooking(booking);
     setActiveTab('invoice');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDeleteBooking = async (booking: BookingRecord) => {
+    setDeletingBookingId(booking.id);
+    try {
+      await deleteBooking(booking.id);
+      setBookings((prev) => prev.filter((b) => b.id !== booking.id));
+      setNoteDrafts((prev) => {
+        const next = { ...prev };
+        delete next[booking.id];
+        return next;
+      });
+      if (selectedBookingId === booking.id) {
+        setSelectedBookingId(null);
+      }
+      if (invoicePrefillBooking?.id === booking.id) {
+        setInvoicePrefillBooking(null);
+      }
+      setConfirmDeleteBookingId((prev) => (prev === booking.id ? null : prev));
+      await onCalendarUpdated();
+      showToast(
+        'success',
+        `Booking ${booking.booking_code} dihapus dari daftar web (data di Google Sheet tetap aman).`
+      );
+    } catch {
+      showToast('error', 'Gagal menghapus booking dari daftar pemesanan.');
+    } finally {
+      setDeletingBookingId((prev) => (prev === booking.id ? null : prev));
+    }
   };
 
   const handleBlockDate = async (e: FormEvent) => {
@@ -914,6 +946,41 @@ export function AdminDashboardView({
                               className="border border-[#141413]/25 px-3 py-1.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
                             >
                               Aktifkan Lagi
+                            </button>
+                          )}
+                          {confirmDeleteBookingId === item.id ? (
+                            <div className="flex flex-wrap items-center gap-1.5 border border-[#991B1B]/35 bg-[#FEF2F2] px-2 py-1 rounded-[2px]">
+                              <span className="text-[11px] font-medium text-[#991B1B]">
+                                Hapus? (Sheet aman)
+                              </span>
+                              <button
+                                type="button"
+                                disabled={deletingBookingId === item.id}
+                                onClick={() => handleDeleteBooking(item)}
+                                aria-label={`Konfirmasi hapus booking ${item.booking_code}`}
+                                className="bg-[#991B1B] px-2.5 py-1 text-[11px] font-medium text-white rounded-[2px] hover:bg-[#7F1D1D] disabled:opacity-50 cursor-pointer"
+                              >
+                                {deletingBookingId === item.id ? 'Menghapus...' : 'Ya, Hapus'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={deletingBookingId === item.id}
+                                onClick={() => setConfirmDeleteBookingId(null)}
+                                className="border border-[#141413]/25 bg-white px-2 py-1 text-[11px] font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer"
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={deletingBookingId === item.id}
+                              onClick={() => setConfirmDeleteBookingId(item.id)}
+                              aria-label={`Hapus booking ${item.booking_code}`}
+                              className="inline-flex items-center gap-1 border border-[#991B1B]/35 bg-white px-2.5 py-1.5 text-xs font-medium text-[#991B1B] rounded-[2px] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Hapus</span>
                             </button>
                           )}
                         </div>
@@ -1712,6 +1779,7 @@ export function AdminDashboardView({
         onClose={() => setSelectedBookingId(null)}
         onSaveAdminNote={handleSaveAdminNote}
         onStatusChange={handleStatusChange}
+        onDeleteBooking={handleDeleteBooking}
         onCreateInvoice={handleCreateInvoiceFromBooking}
         onCopyText={handleCopyLink}
       />
