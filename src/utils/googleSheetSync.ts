@@ -84,7 +84,7 @@ export async function syncBookingToGoogleSheet(
 
   const payload = buildGoogleSheetBookingPayload(receipt, input);
   const timeoutMs = options?.timeoutMs ?? 15000;
-  const waitBudgetMs = options?.waitBudgetMs ?? 2000;
+  const waitBudgetMs = options?.waitBudgetMs ?? 8000;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer =
     controller && timeoutMs > 0
@@ -92,6 +92,8 @@ export async function syncBookingToGoogleSheet(
           controller.abort();
         }, timeoutMs)
       : null;
+
+  let waitTimer: ReturnType<typeof setTimeout> | null = null;
 
   const requestPromise = fetchFn(targetUrl, {
     method: 'POST',
@@ -107,6 +109,7 @@ export async function syncBookingToGoogleSheet(
     .catch(() => false)
     .finally(() => {
       if (timer) clearTimeout(timer);
+      if (waitTimer) clearTimeout(waitTimer);
     });
 
   if (waitBudgetMs <= 0) {
@@ -116,7 +119,7 @@ export async function syncBookingToGoogleSheet(
   return Promise.race<boolean>([
     requestPromise,
     new Promise<boolean>((resolve) => {
-      setTimeout(() => resolve(true), waitBudgetMs);
+      waitTimer = setTimeout(() => resolve(true), waitBudgetMs);
     }),
   ]);
 }

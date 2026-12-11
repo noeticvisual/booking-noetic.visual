@@ -105,4 +105,17 @@ test('syncBookingToGoogleSheet posts text/plain JSON in no-cors mode without thr
     waitBudgetMs: 0,
   });
   assert.equal(okOnFailure, false);
+
+  let delayedCompleted = false;
+  const delayedFetch = (async () => {
+    await new Promise((r) => setTimeout(r, 40));
+    delayedCompleted = true;
+    return new Response(null, { status: 200 });
+  }) as typeof fetch;
+
+  const okDelayed = await syncBookingToGoogleSheet(sampleReceipt, sampleInput, {
+    fetchImpl: delayedFetch,
+  });
+  assert.equal(okDelayed, true);
+  assert.equal(delayedCompleted, true);
 });
