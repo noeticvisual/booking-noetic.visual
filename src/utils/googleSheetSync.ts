@@ -24,15 +24,21 @@ export function resolveGoogleSheetWebhookUrl(envOverride?: string): string | nul
     return null;
   }
 
-  const candidate = trimmed || DEFAULT_GOOGLE_SHEET_WEBHOOK_URL;
+  let candidate = trimmed || DEFAULT_GOOGLE_SHEET_WEBHOOK_URL;
+  if (/^[A-Za-z0-9_-]{20,}$/.test(candidate)) {
+    candidate = `https://script.google.com/macros/s/${candidate}/exec`;
+  } else if (candidate.startsWith('script.google.com/')) {
+    candidate = `https://${candidate}`;
+  }
+
   try {
     const parsed = new URL(candidate);
     if (parsed.protocol !== 'https:') {
-      return null;
+      return DEFAULT_GOOGLE_SHEET_WEBHOOK_URL;
     }
     return parsed.toString();
   } catch {
-    return null;
+    return DEFAULT_GOOGLE_SHEET_WEBHOOK_URL;
   }
 }
 
@@ -63,6 +69,7 @@ export async function syncBookingToGoogleSheet(
     webhookUrl?: string | null;
     fetchImpl?: typeof fetch;
     timeoutMs?: number;
+    waitBudgetMs?: number;
   }
 ): Promise<boolean> {
   const targetUrl =
@@ -76,7 +83,8 @@ export async function syncBookingToGoogleSheet(
   if (!fetchFn) return false;
 
   const payload = buildGoogleSheetBookingPayload(receipt, input);
-  const timeoutMs = options?.timeoutMs ?? 3500;
+  const timeoutMs = options?.timeoutMs ?? 15000;
+  const waitBudgetMs = options?.waitBudgetMs ?? 2000;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer =
     controller && timeoutMs > 0
@@ -85,22 +93,30 @@ export async function syncBookingToGoogleSheet(
         }, timeoutMs)
       : null;
 
-  try {
-    await fetchFn(targetUrl, {
-      method: 'POST',
-      mode: 'no-cors',
-      keepalive: true,
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8',
-      },
-      body: JSON.stringify(payload),
-      signal: controller?.signal,
+  const requestPromise = fetchFn(targetUrl, {
+    method: 'POST',
+    mode: 'no-cors',
+    redirect: 'follow',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify(payload),
+    signal: controller?.signal,
+  })
+    .then(() => true)
+    .catch(() => false)
+    .finally(() => {
+      if (timer) clearTimeout(timer);
     });
-    return true;
-  } catch {
-    // Non-blocking: booking in Supabase/local remains primary source of truth
-    return false;
-  } finally {
-    if (timer) clearTimeout(timer);
+
+  if (waitBudgetMs <= 0) {
+    return requestPromise;
   }
+
+  return Promise.race<boolean>([
+    requestPromise,
+    new Promise<boolean>((resolve) => {
+      setTimeout(() => resolve(true), waitBudgetMs);
+    }),
+  ]);
 }

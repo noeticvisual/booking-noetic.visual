@@ -32,12 +32,21 @@ const sampleInput: BookingSubmissionInput = {
   notes: ' Akad pagi ',
 };
 
-test('resolveGoogleSheetWebhookUrl falls back to configured Apps Script URL and rejects unsafe URLs', () => {
+test('resolveGoogleSheetWebhookUrl normalizes Deployment IDs, validates URLs, and falls back safely', () => {
   assert.equal(resolveGoogleSheetWebhookUrl(), DEFAULT_GOOGLE_SHEET_WEBHOOK_URL);
   assert.equal(resolveGoogleSheetWebhookUrl('   '), DEFAULT_GOOGLE_SHEET_WEBHOOK_URL);
   assert.equal(resolveGoogleSheetWebhookUrl('off'), null);
   assert.equal(resolveGoogleSheetWebhookUrl('disabled'), null);
-  assert.equal(resolveGoogleSheetWebhookUrl('http://insecure.example.com/exec'), null);
+  assert.equal(
+    resolveGoogleSheetWebhookUrl(
+      'AKfycbzg6jAHiSmFm9QzKxGZ5ltY72CbD1H1neLP0SksLAJRymM5ykS7BVtBxOAFYJnaQYIayg'
+    ),
+    DEFAULT_GOOGLE_SHEET_WEBHOOK_URL
+  );
+  assert.equal(
+    resolveGoogleSheetWebhookUrl('http://insecure.example.com/exec'),
+    DEFAULT_GOOGLE_SHEET_WEBHOOK_URL
+  );
   assert.equal(
     resolveGoogleSheetWebhookUrl('https://script.google.com/macros/s/abc/exec'),
     'https://script.google.com/macros/s/abc/exec'
@@ -78,7 +87,7 @@ test('syncBookingToGoogleSheet posts text/plain JSON in no-cors mode without thr
   assert.equal(calls[0].url, DEFAULT_GOOGLE_SHEET_WEBHOOK_URL);
   assert.equal(calls[0].init?.method, 'POST');
   assert.equal(calls[0].init?.mode, 'no-cors');
-  assert.equal(calls[0].init?.keepalive, true);
+  assert.equal(calls[0].init?.redirect, 'follow');
   assert.deepEqual(calls[0].init?.headers, {
     'Content-Type': 'text/plain;charset=utf-8',
   });
@@ -93,6 +102,7 @@ test('syncBookingToGoogleSheet posts text/plain JSON in no-cors mode without thr
 
   const okOnFailure = await syncBookingToGoogleSheet(sampleReceipt, sampleInput, {
     fetchImpl: failingFetch,
+    waitBudgetMs: 0,
   });
   assert.equal(okOnFailure, false);
 });
