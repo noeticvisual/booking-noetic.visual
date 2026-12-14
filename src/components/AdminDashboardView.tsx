@@ -25,6 +25,7 @@ import {
   savePackage,
   signOutAdmin,
   subscribeToStudioChanges,
+  syncExistingBookingToGoogleSheet,
   updateBooking,
   updateSiteSettings,
   uploadStudioImageFromGallery,
@@ -267,6 +268,21 @@ export function AdminDashboardView({
       showToast('error', 'Gagal menghapus booking dari daftar pemesanan.');
     } finally {
       setDeletingBookingId((prev) => (prev === booking.id ? null : prev));
+    }
+  };
+
+  const handleSyncBookingToSheet = async (booking: BookingRecord) => {
+    const ok = await syncExistingBookingToGoogleSheet(booking);
+    if (ok) {
+      showToast(
+        'success',
+        `Data booking ${booking.booking_code} (${booking.client_name}) dikirim ke Google Sheet.`
+      );
+    } else {
+      showToast(
+        'error',
+        `Gagal mengirim ${booking.booking_code} ke Google Sheet. Coba ulangi beberapa detik lagi.`
+      );
     }
   };
 
@@ -1780,6 +1796,7 @@ export function AdminDashboardView({
         onSaveAdminNote={handleSaveAdminNote}
         onStatusChange={handleStatusChange}
         onDeleteBooking={handleDeleteBooking}
+        onSyncToSheet={handleSyncBookingToSheet}
         onCreateInvoice={handleCreateInvoiceFromBooking}
         onCopyText={handleCopyLink}
       />

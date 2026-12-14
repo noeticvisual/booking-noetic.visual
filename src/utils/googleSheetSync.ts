@@ -1,7 +1,9 @@
-import type { BookingReceipt, BookingSubmissionInput } from '../types/studio';
+import type { BookingReceipt, BookingRecord, BookingSubmissionInput } from '../types/studio';
 
 export const DEFAULT_GOOGLE_SHEET_WEBHOOK_URL =
   'https://script.google.com/macros/s/AKfycbzg6jAHiSmFm9QzKxGZ5ltY72CbD1H1neLP0SksLAJRymM5ykS7BVtBxOAFYJnaQYIayg/exec';
+
+export const DEFAULT_GOOGLE_SHEET_PROXY_PATH = '/api/sync-booking';
 
 export interface GoogleSheetBookingPayload {
   booking_code: string;
@@ -62,14 +64,93 @@ export function buildGoogleSheetBookingPayload(
   };
 }
 
+export function buildGoogleSheetPayloadFromRecord(
+  booking: BookingRecord
+): { receipt: BookingReceipt; input: BookingSubmissionInput } {
+  const receipt: BookingReceipt = {
+    booking_code: booking.booking_code,
+    booking_date: booking.booking_date,
+    package_name: booking.package_name,
+    status: booking.status,
+    client_name: booking.client_name,
+    session_time: booking.session_time,
+    event_location: booking.event_location,
+  };
+  const input: BookingSubmissionInput = {
+    booking_date: booking.booking_date,
+    session_time: booking.session_time,
+    package_id: booking.package_id,
+    package_name: booking.package_name,
+    client_name: booking.client_name,
+    partner_or_brand: booking.partner_or_brand,
+    client_whatsapp: booking.client_whatsapp,
+    client_email: booking.client_email,
+    client_instagram: booking.client_instagram,
+    event_location: booking.event_location,
+    notes: booking.notes,
+  };
+  return { receipt, input };
+}
+
+function getDefaultProxyPath(): string | null {
+  if (typeof window === 'undefined') return null;
+  const protocol = window.location?.protocol ?? '';
+  if (protocol === 'http:' || protocol === 'https:') {
+    return DEFAULT_GOOGLE_SHEET_PROXY_PATH;
+  }
+  return null;
+}
+
+async function trySameOriginProxy(
+  proxyPath: string,
+  payload: GoogleSheetBookingPayload,
+  fetchFn: typeof fetch,
+  signal?: AbortSignal
+): Promise<'synced' | 'unavailable' | 'failed'> {
+  try {
+    const response = await fetchFn(proxyPath, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      keepalive: true,
+      signal,
+    });
+
+    if (response.status === 404 || response.status === 405) {
+      return 'unavailable';
+    }
+
+    if (!response.ok) {
+      return 'failed';
+    }
+
+    try {
+      const json = (await response.json()) as { ok?: unknown };
+      if (json && json.ok === false) {
+        return 'failed';
+      }
+    } catch {
+      // Treat 2xx without JSON body as synced
+    }
+
+    return 'synced';
+  } catch {
+    return 'unavailable';
+  }
+}
+
 export async function syncBookingToGoogleSheet(
   receipt: BookingReceipt,
   input: BookingSubmissionInput,
   options?: {
     webhookUrl?: string | null;
+    proxyUrl?: string | null;
     fetchImpl?: typeof fetch;
     timeoutMs?: number;
     waitBudgetMs?: number;
+    strictConfirmation?: boolean;
   }
 ): Promise<boolean> {
   const targetUrl =
@@ -82,6 +163,8 @@ export async function syncBookingToGoogleSheet(
   const fetchFn = options?.fetchImpl ?? (typeof fetch === 'function' ? fetch : null);
   if (!fetchFn) return false;
 
+  const proxyUrl =
+    options?.proxyUrl === undefined ? getDefaultProxyPath() : options.proxyUrl;
   const payload = buildGoogleSheetBookingPayload(receipt, input);
   const timeoutMs = options?.timeoutMs ?? 15000;
   const waitBudgetMs = options?.waitBudgetMs ?? 8000;
@@ -95,22 +178,41 @@ export async function syncBookingToGoogleSheet(
 
   let waitTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const requestPromise = fetchFn(targetUrl, {
-    method: 'POST',
-    mode: 'no-cors',
-    redirect: 'follow',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8',
-    },
-    body: JSON.stringify(payload),
-    signal: controller?.signal,
-  })
-    .then(() => true)
-    .catch(() => false)
-    .finally(() => {
-      if (timer) clearTimeout(timer);
-      if (waitTimer) clearTimeout(waitTimer);
-    });
+  const runSync = async (): Promise<boolean> => {
+    if (proxyUrl) {
+      const proxyResult = await trySameOriginProxy(
+        proxyUrl,
+        payload,
+        fetchFn,
+        controller?.signal
+      );
+      if (proxyResult === 'synced') return true;
+      if (proxyResult === 'failed' && options?.strictConfirmation) {
+        return false;
+      }
+    }
+
+    try {
+      await fetchFn(targetUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        redirect: 'follow',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8',
+        },
+        body: JSON.stringify(payload),
+        signal: controller?.signal,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const requestPromise = runSync().finally(() => {
+    if (timer) clearTimeout(timer);
+    if (waitTimer) clearTimeout(waitTimer);
+  });
 
   if (waitBudgetMs <= 0) {
     return requestPromise;

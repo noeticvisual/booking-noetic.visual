@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildGoogleSheetBookingPayload,
+  buildGoogleSheetPayloadFromRecord,
   DEFAULT_GOOGLE_SHEET_WEBHOOK_URL,
   resolveGoogleSheetWebhookUrl,
   syncBookingToGoogleSheet,
 } from './googleSheetSync';
-import type { BookingReceipt, BookingSubmissionInput } from '../types/studio';
+import type { BookingReceipt, BookingRecord, BookingSubmissionInput } from '../types/studio';
+import apiSyncHandler from '../../api/sync-booking';
 
 const sampleReceipt: BookingReceipt = {
   booking_code: 'NV-20261220-8F2A',
@@ -119,3 +121,140 @@ test('syncBookingToGoogleSheet posts text/plain JSON in no-cors mode without thr
   assert.equal(okDelayed, true);
   assert.equal(delayedCompleted, true);
 });
+
+test('syncBookingToGoogleSheet uses same-origin proxy first and falls back to Apps Script on 404', async () => {
+  const proxySuccessCalls: string[] = [];
+  const proxyOkFetch = (async (input: RequestInfo | URL) => {
+    proxySuccessCalls.push(String(input));
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  const okViaProxy = await syncBookingToGoogleSheet(sampleReceipt, sampleInput, {
+    proxyUrl: '/api/sync-booking',
+    fetchImpl: proxyOkFetch,
+  });
+  assert.equal(okViaProxy, true);
+  assert.deepEqual(proxySuccessCalls, ['/api/sync-booking']);
+
+  const fallbackCalls: string[] = [];
+  const proxy404Fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    fallbackCalls.push(url);
+    if (url === '/api/sync-booking') {
+      return new Response('Not Found', { status: 404 });
+    }
+    return new Response(null, { status: 200 });
+  }) as typeof fetch;
+
+  const okViaFallback = await syncBookingToGoogleSheet(sampleReceipt, sampleInput, {
+    proxyUrl: '/api/sync-booking',
+    fetchImpl: proxy404Fetch,
+  });
+  assert.equal(okViaFallback, true);
+  assert.deepEqual(fallbackCalls, ['/api/sync-booking', DEFAULT_GOOGLE_SHEET_WEBHOOK_URL]);
+
+  const strictFailFetch = (async () =>
+    new Response(JSON.stringify({ ok: false }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json' },
+    })) as typeof fetch;
+
+  const strictFailed = await syncBookingToGoogleSheet(sampleReceipt, sampleInput, {
+    proxyUrl: '/api/sync-booking',
+    fetchImpl: strictFailFetch,
+    strictConfirmation: true,
+    waitBudgetMs: 0,
+  });
+  assert.equal(strictFailed, false);
+});
+
+test('buildGoogleSheetPayloadFromRecord maps BookingRecord accurately', () => {
+  const record: BookingRecord = {
+    id: 'bk-1',
+    booking_code: 'NV-261219-28D4',
+    booking_date: '2026-12-19',
+    session_time: '14:00 WIB',
+    package_id: 'pkg-1',
+    package_name: 'Self Potret — Gold',
+    client_name: 'najla nur syifa',
+    partner_or_brand: '',
+    client_whatsapp: '085159773142',
+    client_email: 'lalanajlanursyifa@gmail.com',
+    client_instagram: '@lanyueo / @raspberryu',
+    event_location: 'bukittinggi',
+    notes: '',
+    admin_note: '',
+    status: 'confirmed',
+    created_at: '2026-12-12T10:00:00Z',
+    updated_at: '2026-12-12T10:00:00Z',
+  };
+
+  const mapped = buildGoogleSheetPayloadFromRecord(record);
+  const payload = buildGoogleSheetBookingPayload(mapped.receipt, mapped.input);
+  assert.equal(payload.booking_code, 'NV-261219-28D4');
+  assert.equal(payload.client_name, 'najla nur syifa');
+  assert.equal(payload.status, 'confirmed');
+  assert.equal(payload.event_location, 'bukittinggi');
+});
+
+test('api/sync-booking validates method and payload, and retries once on upstream hiccup', async () => {
+  const makeMockRes = () => {
+    const out = { statusCode: 0, body: null as unknown, headers: {} as Record<string, string> };
+    const res = {
+      setHeader(name: string, value: string) {
+        out.headers[name] = value;
+      },
+      status(code: number) {
+        out.statusCode = code;
+        return res;
+      },
+      json(payload: unknown) {
+        out.body = payload;
+      },
+    };
+    return { res, out };
+  };
+
+  const rMethod = makeMockRes();
+  await apiSyncHandler({ method: 'GET' }, rMethod.res);
+  assert.equal(rMethod.out.statusCode, 405);
+
+  const rBad = makeMockRes();
+  await apiSyncHandler({ method: 'POST', body: { client_name: 'No Code' } }, rBad.res);
+  assert.equal(rBad.out.statusCode, 400);
+
+  const origFetch = globalThis.fetch;
+  let attempts = 0;
+  globalThis.fetch = (async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      return new Response(JSON.stringify({ ok: false }), { status: 500 });
+    }
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const rOk = makeMockRes();
+    await apiSyncHandler(
+      {
+        method: 'POST',
+        body: {
+          booking_code: 'NV-261219-28D4',
+          booking_date: '2026-12-19',
+          client_name: 'najla nur syifa',
+        },
+      },
+      rOk.res
+    );
+    assert.equal(rOk.out.statusCode, 200);
+    assert.deepEqual(rOk.out.body, { ok: true });
+    assert.equal(attempts, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+

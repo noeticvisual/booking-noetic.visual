@@ -4,6 +4,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  FileSpreadsheet,
   FileText,
   Instagram,
   Mail,
@@ -28,6 +29,7 @@ interface BookingDetailModalProps {
   onSaveAdminNote: (bookingId: string, note: string) => Promise<void>;
   onStatusChange: (bookingId: string, status: BookingStatus) => Promise<void>;
   onDeleteBooking: (booking: BookingRecord) => Promise<void>;
+  onSyncToSheet: (booking: BookingRecord) => Promise<void>;
   onCreateInvoice: (booking: BookingRecord) => void;
   onCopyText: (value: string, label: string) => void;
 }
@@ -71,6 +73,7 @@ export function BookingDetailModal({
   onSaveAdminNote,
   onStatusChange,
   onDeleteBooking,
+  onSyncToSheet,
   onCreateInvoice,
   onCopyText,
 }: BookingDetailModalProps) {
@@ -79,11 +82,13 @@ export function BookingDetailModal({
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deletingBooking, setDeletingBooking] = useState(false);
+  const [syncingSheet, setSyncingSheet] = useState(false);
 
   useEffect(() => {
     setNoteDraft(initialAdminNote);
     setConfirmingDelete(false);
     setDeletingBooking(false);
+    setSyncingSheet(false);
   }, [booking?.id, initialAdminNote]);
 
   useEffect(() => {
@@ -132,6 +137,15 @@ export function BookingDetailModal({
     } finally {
       setDeletingBooking(false);
       setConfirmingDelete(false);
+    }
+  };
+
+  const handleSyncSheetClick = async () => {
+    setSyncingSheet(true);
+    try {
+      await onSyncToSheet(booking);
+    } finally {
+      setSyncingSheet(false);
     }
   };
 
@@ -459,14 +473,27 @@ export function BookingDetailModal({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => onCreateInvoice(booking)}
-            className="inline-flex items-center gap-2 bg-[#141413] px-4 py-2 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] cursor-pointer"
-          >
-            <FileText className="h-3.5 w-3.5 text-[#C5A880]" aria-hidden="true" />
-            <span>Buat Faktur Invoice</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {booking.status !== 'blocked' && (
+              <button
+                type="button"
+                disabled={syncingSheet}
+                onClick={handleSyncSheetClick}
+                className="inline-flex items-center gap-1.5 border border-[#141413]/25 bg-white px-3.5 py-2 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] disabled:opacity-50 cursor-pointer"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-[#8C5E3C]" aria-hidden="true" />
+                <span>{syncingSheet ? 'Mengirim...' : 'Kirim ke Sheet'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onCreateInvoice(booking)}
+              className="inline-flex items-center gap-2 bg-[#141413] px-4 py-2 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] cursor-pointer"
+            >
+              <FileText className="h-3.5 w-3.5 text-[#C5A880]" aria-hidden="true" />
+              <span>Buat Faktur Invoice</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

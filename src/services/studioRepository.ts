@@ -18,6 +18,7 @@ import type {
 import { getTodayWibDateString, parseIsoDateParts } from '../utils/dates';
 import { compressGalleryImageFile, isSafeImageSource } from '../utils/imageMedia';
 import {
+  buildGoogleSheetPayloadFromRecord,
   resolveGoogleSheetWebhookUrl,
   syncBookingToGoogleSheet,
 } from '../utils/googleSheetSync';
@@ -928,6 +929,23 @@ export async function deleteBooking(id: string): Promise<void> {
     all.filter((b) => b.id !== id)
   );
   notifyStudioSync('bookings');
+}
+
+export async function syncExistingBookingToGoogleSheet(
+  booking: BookingRecord
+): Promise<boolean> {
+  const sheetUrl = resolveGoogleSheetWebhookUrl(
+    import.meta.env.VITE_GOOGLE_SHEET_WEBHOOK_URL as string | undefined
+  );
+  if (!sheetUrl) return false;
+
+  const { receipt, input } = buildGoogleSheetPayloadFromRecord(booking);
+  return syncBookingToGoogleSheet(receipt, input, {
+    webhookUrl: sheetUrl,
+    timeoutMs: 15000,
+    waitBudgetMs: 15000,
+    strictConfirmation: true,
+  });
 }
 
 export async function blockDateManually(date: string, note: string): Promise<BookingRecord> {
