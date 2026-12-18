@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   photo_sorting_url TEXT NOT NULL DEFAULT '',
   photo_sorting_mode TEXT NOT NULL DEFAULT 'card' CHECK (photo_sorting_mode IN ('embed', 'card')),
   booking_terms TEXT NOT NULL DEFAULT 'Belum termasuk biaya akomodasi & transportasi luar kota (S&K berlaku). Soft file di Google Drive aktif selama 1 bulan. Studio terbuka menerima referensi visual dari klien.',
+  bank_name TEXT NOT NULL DEFAULT 'Bank Nagari',
+  bank_account_number TEXT NOT NULL DEFAULT '03030210022066',
+  bank_account_holder TEXT NOT NULL DEFAULT 'Habibullah',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -44,7 +47,10 @@ ALTER TABLE public.site_settings
   ADD COLUMN IF NOT EXISTS external_booking_mode TEXT NOT NULL DEFAULT 'native',
   ADD COLUMN IF NOT EXISTS photo_sorting_url TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS photo_sorting_mode TEXT NOT NULL DEFAULT 'card',
-  ADD COLUMN IF NOT EXISTS booking_terms TEXT NOT NULL DEFAULT 'Belum termasuk biaya akomodasi & transportasi luar kota (S&K berlaku). Soft file di Google Drive aktif selama 1 bulan. Studio terbuka menerima referensi visual dari klien.';
+  ADD COLUMN IF NOT EXISTS booking_terms TEXT NOT NULL DEFAULT 'Belum termasuk biaya akomodasi & transportasi luar kota (S&K berlaku). Soft file di Google Drive aktif selama 1 bulan. Studio terbuka menerima referensi visual dari klien.',
+  ADD COLUMN IF NOT EXISTS bank_name TEXT NOT NULL DEFAULT 'Bank Nagari',
+  ADD COLUMN IF NOT EXISTS bank_account_number TEXT NOT NULL DEFAULT '03030210022066',
+  ADD COLUMN IF NOT EXISTS bank_account_holder TEXT NOT NULL DEFAULT 'Habibullah';
 
 -- 2. Tabel Daftar Paket Fotografi (Dropdown Booking & Ringkasan Pricelist)
 CREATE TABLE IF NOT EXISTS public.packages (
@@ -104,6 +110,16 @@ CREATE TABLE IF NOT EXISTS public.bookings (
   session_time TEXT NOT NULL DEFAULT '09:00 WIB',
   package_id UUID REFERENCES public.packages(id) ON DELETE SET NULL,
   package_name TEXT NOT NULL DEFAULT '',
+  package_price_idr BIGINT NOT NULL DEFAULT 0,
+  payment_option TEXT NOT NULL DEFAULT 'dp_30' CHECK (payment_option IN ('dp_30', 'dp_50', 'full')),
+  dp_percentage INT NOT NULL DEFAULT 30,
+  dp_amount_idr BIGINT NOT NULL DEFAULT 0,
+  remaining_amount_idr BIGINT NOT NULL DEFAULT 0,
+  payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'waiting_verification', 'dp_paid', 'paid_in_full')),
+  payment_proof_url TEXT NOT NULL DEFAULT '',
+  payment_proof_name TEXT NOT NULL DEFAULT '',
+  payment_sender_name TEXT NOT NULL DEFAULT '',
+  payment_uploaded_at TIMESTAMPTZ,
   client_name TEXT NOT NULL DEFAULT '',
   partner_or_brand TEXT NOT NULL DEFAULT '',
   client_whatsapp TEXT NOT NULL DEFAULT '',
@@ -116,6 +132,18 @@ CREATE TABLE IF NOT EXISTS public.bookings (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.bookings
+  ADD COLUMN IF NOT EXISTS package_price_idr BIGINT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS payment_option TEXT NOT NULL DEFAULT 'dp_30',
+  ADD COLUMN IF NOT EXISTS dp_percentage INT NOT NULL DEFAULT 30,
+  ADD COLUMN IF NOT EXISTS dp_amount_idr BIGINT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS remaining_amount_idr BIGINT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid',
+  ADD COLUMN IF NOT EXISTS payment_proof_url TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS payment_proof_name TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS payment_sender_name TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS payment_uploaded_at TIMESTAMPTZ;
 
 -- Indeks Unik Parsial: Mencegah Double-Booking secara atomik tanpa menahan tanggal yang sudah dibatalkan
 CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_unique_active_date
@@ -202,8 +230,9 @@ $$;
 REVOKE ALL ON FUNCTION public.get_public_calendar(DATE, DATE) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_public_calendar(DATE, DATE) TO anon, authenticated;
 
--- 7. RPC Aman untuk Submit Booking Klien (Menghindari galat 42501 & validasi tanggal WIB; email opsional sesuai Google Form)
+-- 7. RPC Aman untuk Submit Booking Klien (Validasi tanggal WIB, hitung DP otomatis berdasar rentang hari, & cegah double booking)
 DROP FUNCTION IF EXISTS public.submit_booking(DATE, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT);
+DROP FUNCTION IF EXISTS public.submit_booking(DATE, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT);
 CREATE OR REPLACE FUNCTION public.submit_booking(
   p_booking_date DATE,
   p_session_time TEXT,
@@ -215,13 +244,20 @@ CREATE OR REPLACE FUNCTION public.submit_booking(
   p_client_email TEXT,
   p_client_instagram TEXT,
   p_event_location TEXT,
-  p_notes TEXT
+  p_notes TEXT,
+  p_payment_option TEXT DEFAULT 'dp_30'
 )
 RETURNS TABLE (
   booking_code TEXT,
   booking_date DATE,
   package_name TEXT,
-  status TEXT
+  status TEXT,
+  package_price_idr BIGINT,
+  payment_option TEXT,
+  dp_percentage INT,
+  dp_amount_idr BIGINT,
+  remaining_amount_idr BIGINT,
+  payment_status TEXT
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -230,9 +266,18 @@ AS $$
 DECLARE
   v_code TEXT;
   v_pkg_name TEXT;
+  v_pkg_price BIGINT := 0;
+  v_today_wib DATE := (now() AT TIME ZONE 'Asia/Jakarta')::date;
+  v_days_diff INT;
+  v_req_option TEXT := lower(trim(coalesce(p_payment_option, 'dp_30')));
+  v_payment_option TEXT := 'dp_30';
+  v_dp_percentage INT := 30;
+  v_dp_amount BIGINT := 0;
+  v_remaining_amount BIGINT := 0;
+  v_payment_status TEXT := 'unpaid';
   v_status TEXT := 'pending';
 BEGIN
-  IF p_booking_date IS NULL OR p_booking_date < (now() AT TIME ZONE 'Asia/Jakarta')::date THEN
+  IF p_booking_date IS NULL OR p_booking_date < v_today_wib THEN
     RAISE EXCEPTION 'INVALID_OR_PAST_DATE';
   END IF;
 
@@ -243,17 +288,52 @@ BEGIN
   END IF;
 
   IF p_package_id IS NOT NULL THEN
-    SELECT p.name INTO v_pkg_name FROM public.packages p WHERE p.id = p_package_id AND p.is_active = true;
+    SELECT p.name, COALESCE(p.price_idr, 0)
+    INTO v_pkg_name, v_pkg_price
+    FROM public.packages p
+    WHERE p.id = p_package_id AND p.is_active = true;
   END IF;
 
   IF v_pkg_name IS NULL THEN
     v_pkg_name := COALESCE(NULLIF(trim(p_package_name), ''), 'Custom Session');
+    v_pkg_price := 0;
   END IF;
+
+  v_days_diff := (p_booking_date - v_today_wib);
+  IF v_days_diff <= 3 THEN
+    v_payment_option := 'full';
+  ELSIF v_days_diff <= 30 THEN
+    IF v_req_option = 'full' THEN
+      v_payment_option := 'full';
+    ELSE
+      v_payment_option := 'dp_50';
+    END IF;
+  ELSE
+    IF v_req_option IN ('dp_30', 'dp_50', 'full') THEN
+      v_payment_option := v_req_option;
+    ELSE
+      v_payment_option := 'dp_30';
+    END IF;
+  END IF;
+
+  v_dp_percentage := CASE v_payment_option
+    WHEN 'full' THEN 100
+    WHEN 'dp_50' THEN 50
+    ELSE 30
+  END;
+
+  IF v_payment_option = 'full' THEN
+    v_dp_amount := GREATEST(0, v_pkg_price);
+  ELSE
+    v_dp_amount := ROUND((GREATEST(0, v_pkg_price)::numeric * v_dp_percentage) / 100.0)::bigint;
+  END IF;
+  v_remaining_amount := GREATEST(0, v_pkg_price - v_dp_amount);
 
   v_code := 'NV-' || to_char(p_booking_date, 'YYMMDD') || '-' || upper(substring(replace(pg_catalog.gen_random_uuid()::text, '-', '') from 1 for 4));
 
   INSERT INTO public.bookings (
     booking_code, booking_date, session_time, package_id, package_name,
+    package_price_idr, payment_option, dp_percentage, dp_amount_idr, remaining_amount_idr, payment_status,
     client_name, partner_or_brand, client_whatsapp, client_email,
     client_instagram, event_location, notes, status
   )
@@ -263,6 +343,12 @@ BEGIN
     COALESCE(NULLIF(trim(p_session_time), ''), '09:00 WIB'),
     p_package_id,
     v_pkg_name,
+    GREATEST(0, v_pkg_price),
+    v_payment_option,
+    v_dp_percentage,
+    v_dp_amount,
+    v_remaining_amount,
+    v_payment_status,
     trim(p_client_name),
     COALESCE(trim(p_partner_or_brand), ''),
     trim(p_client_whatsapp),
@@ -273,15 +359,101 @@ BEGIN
     v_status
   );
 
-  RETURN QUERY SELECT v_code, p_booking_date, v_pkg_name, v_status;
+  RETURN QUERY SELECT
+    v_code,
+    p_booking_date,
+    v_pkg_name,
+    v_status,
+    GREATEST(0, v_pkg_price),
+    v_payment_option,
+    v_dp_percentage,
+    v_dp_amount,
+    v_remaining_amount,
+    v_payment_status;
 EXCEPTION
   WHEN unique_violation THEN
     RAISE EXCEPTION 'DATE_ALREADY_BOOKED' USING ERRCODE = '23505';
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.submit_booking(DATE, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.submit_booking(DATE, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.submit_booking(DATE, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.submit_booking(DATE, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+
+-- 7B. RPC Aman untuk Menyimpan URL Bukti Transfer Google Drive ke Booking Terkait
+DROP FUNCTION IF EXISTS public.submit_payment_proof(TEXT, TEXT, TEXT, TEXT, TEXT);
+CREATE OR REPLACE FUNCTION public.submit_payment_proof(
+  p_booking_code TEXT,
+  p_client_whatsapp TEXT,
+  p_proof_url TEXT,
+  p_proof_name TEXT DEFAULT '',
+  p_sender_name TEXT DEFAULT ''
+)
+RETURNS TABLE (
+  booking_code TEXT,
+  payment_status TEXT,
+  payment_proof_url TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_code TEXT := upper(trim(coalesce(p_booking_code, '')));
+  v_input_wa TEXT := regexp_replace(coalesce(p_client_whatsapp, ''), '\D', '', 'g');
+  v_stored_wa TEXT;
+  v_clean_url TEXT := trim(coalesce(p_proof_url, ''));
+  v_next_status TEXT;
+BEGIN
+  IF v_code = '' OR v_input_wa = '' THEN
+    RAISE EXCEPTION 'UNAUTHORIZED_BOOKING_PROOF';
+  END IF;
+
+  IF left(v_input_wa, 1) = '0' THEN
+    v_input_wa := '62' || substring(v_input_wa from 2);
+  END IF;
+
+  IF v_clean_url !~* '^https?://' THEN
+    RAISE EXCEPTION 'INVALID_PROOF_URL';
+  END IF;
+
+  SELECT regexp_replace(coalesce(b.client_whatsapp, ''), '\D', '', 'g')
+  INTO v_stored_wa
+  FROM public.bookings b
+  WHERE upper(trim(b.booking_code)) = v_code
+  LIMIT 1;
+
+  IF v_stored_wa IS NULL THEN
+    RAISE EXCEPTION 'BOOKING_NOT_FOUND';
+  END IF;
+
+  IF left(v_stored_wa, 1) = '0' THEN
+    v_stored_wa := '62' || substring(v_stored_wa from 2);
+  END IF;
+
+  IF v_stored_wa <> v_input_wa THEN
+    RAISE EXCEPTION 'UNAUTHORIZED_BOOKING_PROOF';
+  END IF;
+
+  UPDATE public.bookings b
+  SET
+    payment_proof_url = v_clean_url,
+    payment_proof_name = left(trim(coalesce(p_proof_name, '')), 180),
+    payment_sender_name = left(trim(coalesce(p_sender_name, '')), 160),
+    payment_uploaded_at = now(),
+    payment_status = CASE
+      WHEN b.payment_status IN ('dp_paid', 'paid_in_full') THEN b.payment_status
+      ELSE 'waiting_verification'
+    END,
+    updated_at = now()
+  WHERE upper(trim(b.booking_code)) = v_code
+  RETURNING b.payment_status INTO v_next_status;
+
+  RETURN QUERY SELECT v_code, v_next_status, v_clean_url;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.submit_payment_proof(TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.submit_payment_proof(TEXT, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
 
 -- 8. Tabel Foto Galeri Portofolio Personal & Album Tambahan (Persisten di PostgreSQL, hanya Admin yang dapat mengubah/menghapus)
 CREATE TABLE IF NOT EXISTS public.portfolio_photos (

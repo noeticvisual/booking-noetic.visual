@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildDefaultInvoiceNotes,
   buildInvoiceDraftFromBooking,
   calculateInvoiceTotals,
   formatInvoiceDateLong,
@@ -46,8 +47,8 @@ test('calculateInvoiceTotals computes total package price, total DP, and remaini
   assert.equal(totals.totalSisa, 6500000);
 });
 
-test('buildInvoiceDraftFromBooking maps booking details and package price cleanly', () => {
-  const booking: BookingRecord = {
+test('buildInvoiceDraftFromBooking maps booking details, exact DP nominal, and paid_in_full status', () => {
+  const baseBooking: BookingRecord = {
     id: 'bk-1',
     booking_code: 'NV-261220-A1B2',
     booking_date: '2026-12-20',
@@ -67,15 +68,60 @@ test('buildInvoiceDraftFromBooking maps booking details and package price cleanl
     updated_at: '2026-12-09T01:00:00Z',
   };
 
-  const draft = buildInvoiceDraftFromBooking(booking, SAMPLE_PACKAGES, '2026-12-09');
-  assert.equal(draft.invoiceNo, 'NV/2026/A1B2');
-  assert.equal(draft.status, 'UNPAID');
-  assert.equal(draft.dueDate, '2026-12-20');
-  assert.equal(draft.customer.name, 'Rina & Dimas');
-  assert.equal(draft.customer.address, 'Padang Panjang');
-  assert.equal(draft.items[0]?.harga, 5000000);
-  assert.equal(draft.items[0]?.dp, 1500000);
-  assert.equal(formatInvoiceDateLong(draft.dueDate), '20 Desember 2026');
+  // Legacy booking without dp_amount_idr falls back cleanly to 30%
+  const legacyDraft = buildInvoiceDraftFromBooking(baseBooking, SAMPLE_PACKAGES, '2026-12-09');
+  assert.equal(legacyDraft.invoiceNo, 'NV/2026/A1B2');
+  assert.equal(legacyDraft.status, 'UNPAID');
+  assert.equal(legacyDraft.dueDate, '2026-12-20');
+  assert.equal(legacyDraft.customer.name, 'Rina & Dimas');
+  assert.equal(legacyDraft.customer.address, 'Padang Panjang');
+  assert.equal(legacyDraft.items[0]?.harga, 5000000);
+  assert.equal(legacyDraft.items[0]?.dp, 1500000);
+  assert.equal(formatInvoiceDateLong(legacyDraft.dueDate), '20 Desember 2026');
+
+  // Booking with 50% DP saved carries exact Rp2.500.000 into invoice
+  const dp50Draft = buildInvoiceDraftFromBooking(
+    {
+      ...baseBooking,
+      package_price_idr: 5000000,
+      payment_option: 'dp_50',
+      dp_percentage: 50,
+      dp_amount_idr: 2500000,
+      remaining_amount_idr: 2500000,
+      payment_status: 'dp_paid',
+    },
+    SAMPLE_PACKAGES,
+    '2026-12-09'
+  );
+  assert.equal(dp50Draft.items[0]?.dp, 2500000);
+  assert.equal(dp50Draft.status, 'UNPAID');
+
+  // Full payment / paid_in_full marks invoice as PAID with full package amount as DP
+  const fullDraft = buildInvoiceDraftFromBooking(
+    {
+      ...baseBooking,
+      package_price_idr: 5000000,
+      payment_option: 'full',
+      dp_percentage: 100,
+      dp_amount_idr: 5000000,
+      remaining_amount_idr: 0,
+      payment_status: 'paid_in_full',
+    },
+    SAMPLE_PACKAGES,
+    '2026-12-09'
+  );
+  assert.equal(fullDraft.items[0]?.dp, 5000000);
+  assert.equal(fullDraft.status, 'PAID');
+});
+
+test('buildDefaultInvoiceNotes embeds configured studio bank account details', () => {
+  const notes = buildDefaultInvoiceNotes({
+    bank_name: 'Bank BCA',
+    bank_account_number: '1234567890',
+    bank_account_holder: 'Noetic Visual Studio',
+  });
+  assert.ok(notes.includes('Bank BCA 1234567890 a/n Noetic Visual Studio'));
+  assert.ok(notes.includes('H-3 wajib Lunas 100%'));
 });
 
 test('getPresetPackageEstimate uses studio packages when matched and defaults otherwise', () => {

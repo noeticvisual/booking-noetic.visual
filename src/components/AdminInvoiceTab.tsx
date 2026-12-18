@@ -15,9 +15,9 @@ import type { BookingRecord, PhotographyPackage, SiteSettings } from '../types/s
 import { formatIdrCurrency, getTodayWibDateString, addDaysToIsoDate } from '../utils/dates';
 import { compressGalleryImageFile } from '../utils/imageMedia';
 import {
+  buildDefaultInvoiceNotes,
   buildInvoiceDraftFromBooking,
   calculateInvoiceTotals,
-  DEFAULT_INVOICE_NOTES,
   DEFAULT_NV_LOGO_SVG,
   formatInvoiceDateLong,
   formatInvoiceMoney,
@@ -136,7 +136,7 @@ export function AdminInvoiceTab({
   const [presetService, setPresetService] = useState<string>('Wedding');
   const [presetTier, setPresetTier] = useState<string>('Gold');
   const [selectedStudioPackageId, setSelectedStudioPackageId] = useState<string>('');
-  const [notes, setNotes] = useState(DEFAULT_INVOICE_NOTES);
+  const [notes, setNotes] = useState(() => buildDefaultInvoiceNotes(settings));
   const [exportingPdf, setExportingPdf] = useState(false);
   const [pdfSuccess, setPdfSuccess] = useState(false);
 
@@ -1121,7 +1121,9 @@ export function AdminInvoiceTab({
                   <p className="text-[9px] font-bold uppercase tracking-widest text-[#9CA3AF]">
                     Metode Transfer
                   </p>
-                  <p className="mt-1 font-semibold text-[#E5E7EB]">Bank Nagari</p>
+                  <p className="mt-1 font-semibold text-[#E5E7EB]">
+                    {settings.bank_name || 'Bank Nagari'}
+                  </p>
                 </div>
               </div>
 

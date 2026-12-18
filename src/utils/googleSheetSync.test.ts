@@ -9,6 +9,7 @@ import {
 } from './googleSheetSync';
 import type { BookingReceipt, BookingRecord, BookingSubmissionInput } from '../types/studio';
 import apiSyncHandler from '../../api/sync-booking';
+import apiUploadProofHandler from '../../api/upload-payment-proof';
 
 const sampleReceipt: BookingReceipt = {
   booking_code: 'NV-20261220-8F2A',
@@ -18,6 +19,12 @@ const sampleReceipt: BookingReceipt = {
   client_name: 'Nadia & Fajar',
   session_time: '09:00 WIB',
   event_location: 'Padang',
+  package_price_idr: 5000000,
+  payment_option: 'dp_50',
+  dp_percentage: 50,
+  dp_amount_idr: 2500000,
+  remaining_amount_idr: 2500000,
+  payment_status: 'unpaid',
 };
 
 const sampleInput: BookingSubmissionInput = {
@@ -25,6 +32,7 @@ const sampleInput: BookingSubmissionInput = {
   session_time: '09:00 WIB',
   package_id: 'pkg-1',
   package_name: 'Wedding Gold',
+  payment_option: 'dp_50',
   client_name: '  Nadia  ',
   partner_or_brand: ' Fajar ',
   client_whatsapp: ' 08123456789 ',
@@ -55,9 +63,10 @@ test('resolveGoogleSheetWebhookUrl normalizes Deployment IDs, validates URLs, an
   );
 });
 
-test('buildGoogleSheetBookingPayload trims fields and matches Apps Script schema', () => {
+test('buildGoogleSheetBookingPayload trims fields and matches expanded Apps Script DP schema', () => {
   const payload = buildGoogleSheetBookingPayload(sampleReceipt, sampleInput);
   assert.deepEqual(payload, {
+    action: 'sync_booking',
     booking_code: 'NV-20261220-8F2A',
     booking_date: '2026-12-20',
     session_time: '09:00 WIB',
@@ -70,6 +79,16 @@ test('buildGoogleSheetBookingPayload trims fields and matches Apps Script schema
     event_location: 'Padang',
     notes: 'Akad pagi',
     status: 'pending',
+    package_price_idr: 5000000,
+    payment_option: 'dp_50',
+    payment_option_label: 'DP 50%',
+    dp_percentage: 50,
+    dp_amount_idr: 2500000,
+    remaining_amount_idr: 2500000,
+    payment_status: 'unpaid',
+    payment_status_label: 'Belum Upload Bukti',
+    payment_sender_name: '',
+    payment_proof_url: '',
   });
 });
 
@@ -97,6 +116,7 @@ test('syncBookingToGoogleSheet posts text/plain JSON in no-cors mode without thr
   const parsedBody = JSON.parse(String(calls[0].init?.body));
   assert.equal(parsedBody.booking_code, 'NV-20261220-8F2A');
   assert.equal(parsedBody.client_name, 'Nadia');
+  assert.equal(parsedBody.dp_amount_idr, 2500000);
 
   const failingFetch = (async () => {
     throw new Error('Network offline');
@@ -171,7 +191,7 @@ test('syncBookingToGoogleSheet uses same-origin proxy first and falls back to Ap
   assert.equal(strictFailed, false);
 });
 
-test('buildGoogleSheetPayloadFromRecord maps BookingRecord accurately', () => {
+test('buildGoogleSheetPayloadFromRecord maps BookingRecord DP and Drive proof accurately', () => {
   const record: BookingRecord = {
     id: 'bk-1',
     booking_code: 'NV-261219-28D4',
@@ -179,6 +199,14 @@ test('buildGoogleSheetPayloadFromRecord maps BookingRecord accurately', () => {
     session_time: '14:00 WIB',
     package_id: 'pkg-1',
     package_name: 'Self Potret — Gold',
+    package_price_idr: 700000,
+    payment_option: 'dp_50',
+    dp_percentage: 50,
+    dp_amount_idr: 350000,
+    remaining_amount_idr: 350000,
+    payment_status: 'dp_paid',
+    payment_proof_url: 'https://drive.google.com/file/d/proof123/view',
+    payment_sender_name: 'Najla',
     client_name: 'najla nur syifa',
     partner_or_brand: '',
     client_whatsapp: '085159773142',
@@ -198,6 +226,10 @@ test('buildGoogleSheetPayloadFromRecord maps BookingRecord accurately', () => {
   assert.equal(payload.client_name, 'najla nur syifa');
   assert.equal(payload.status, 'confirmed');
   assert.equal(payload.event_location, 'bukittinggi');
+  assert.equal(payload.dp_amount_idr, 350000);
+  assert.equal(payload.payment_option_label, 'DP 50%');
+  assert.equal(payload.payment_status_label, 'DP Terverifikasi');
+  assert.equal(payload.payment_proof_url, 'https://drive.google.com/file/d/proof123/view');
 });
 
 test('api/sync-booking validates method and payload, and retries once on upstream hiccup', async () => {
@@ -252,6 +284,93 @@ test('api/sync-booking validates method and payload, and retries once on upstrea
     assert.equal(rOk.out.statusCode, 200);
     assert.deepEqual(rOk.out.body, { ok: true });
     assert.equal(attempts, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('api/upload-payment-proof validates image upload and forwards Drive URL from Apps Script', async () => {
+  const makeMockRes = () => {
+    const out = { statusCode: 0, body: null as unknown, headers: {} as Record<string, string> };
+    const res = {
+      setHeader(name: string, value: string) {
+        out.headers[name] = value;
+      },
+      status(code: number) {
+        out.statusCode = code;
+        return res;
+      },
+      json(payload: unknown) {
+        out.body = payload;
+      },
+    };
+    return { res, out };
+  };
+
+  const rGet = makeMockRes();
+  await apiUploadProofHandler({ method: 'GET' }, rGet.res);
+  assert.equal(rGet.out.statusCode, 405);
+
+  const rBadMime = makeMockRes();
+  await apiUploadProofHandler(
+    {
+      method: 'POST',
+      body: {
+        booking_code: 'NV-261220-8F2A',
+        client_name: 'Nadia',
+        mime_type: 'application/pdf',
+        file_base64: 'SGVsbG8=',
+      },
+    },
+    rBadMime.res
+  );
+  assert.equal(rBadMime.out.statusCode, 400);
+
+  const origFetch = globalThis.fetch;
+  let capturedBody = '';
+  globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+    capturedBody = String(init?.body ?? '');
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        fileUrl: 'https://drive.google.com/file/d/drive-file-999/view',
+        fileId: 'drive-file-999',
+      }),
+      { status: 200 }
+    );
+  }) as typeof fetch;
+
+  try {
+    const rOk = makeMockRes();
+    await apiUploadProofHandler(
+      {
+        method: 'POST',
+        body: {
+          booking_code: 'NV-261220-8F2A',
+          booking_date: '2026-12-20',
+          client_name: 'Nadia',
+          package_name: 'Wedding Gold',
+          payment_option: 'dp_50',
+          payment_option_label: 'DP 50%',
+          dp_amount_idr: 2500000,
+          sender_name: 'Nadia Putri',
+          file_name: 'NV-261220-8F2A_Nadia.jpg',
+          mime_type: 'image/jpeg',
+          file_base64: '/9j/4AAQSkZJRg==',
+        },
+      },
+      rOk.res
+    );
+    assert.equal(rOk.out.statusCode, 200);
+    assert.deepEqual(rOk.out.body, {
+      ok: true,
+      fileUrl: 'https://drive.google.com/file/d/drive-file-999/view',
+      fileId: 'drive-file-999',
+      fileName: 'NV-261220-8F2A_Nadia.jpg',
+    });
+    const parsed = JSON.parse(capturedBody);
+    assert.equal(parsed.action, 'upload_payment_proof');
+    assert.equal(parsed.dp_amount_idr, 2500000);
   } finally {
     globalThis.fetch = origFetch;
   }

@@ -30,13 +30,25 @@ export interface InvoiceTotals {
   totalSisa: number;
 }
 
-export const DEFAULT_INVOICE_NOTES =
-  'Instruksi Pembayaran & Ketentuan:\n' +
-  '1. Transfer hanya melalui Bank Nagari 03030210022066 a/n Habibullah.\n' +
-  '2. Uang Muka (DP) minimal 30% dari total harga paket.\n' +
-  '3. Uang Muka (DP) yang telah dibayarkan tidak dapat dikembalikan.\n' +
-  '4. Pelunasan sisa pembayaran dilakukan paling lambat H-3 sebelum event.\n' +
-  '5. Peringatan: Link Google Drive penyampaian file/hasil foto & video HANYA BERLAKU SELAMA 1 BULAN sejak pengiriman.';
+export function buildDefaultInvoiceNotes(bank?: {
+  bank_name?: string;
+  bank_account_number?: string;
+  bank_account_holder?: string;
+}): string {
+  const bankName = bank?.bank_name?.trim() || 'Bank Nagari';
+  const accountNo = bank?.bank_account_number?.trim() || '03030210022066';
+  const accountHolder = bank?.bank_account_holder?.trim() || 'Habibullah';
+  return (
+    'Instruksi Pembayaran & Ketentuan:\n' +
+    `1. Transfer hanya melalui ${bankName} ${accountNo} a/n ${accountHolder}.\n` +
+    '2. Uang Muka (DP): >30 hari min. 30%, 4–30 hari min. 50%, H-3 wajib Lunas 100%.\n' +
+    '3. Uang Muka (DP) yang telah dibayarkan tidak dapat dikembalikan.\n' +
+    '4. Pelunasan sisa pembayaran dilakukan paling lambat H-3 sebelum event.\n' +
+    '5. Peringatan: Link Google Drive penyampaian file/hasil foto & video HANYA BERLAKU SELAMA 1 BULAN sejak pengiriman.'
+  );
+}
+
+export const DEFAULT_INVOICE_NOTES = buildDefaultInvoiceNotes();
 
 export const DEFAULT_NV_LOGO_SVG =
   'data:image/svg+xml;utf8,' +
@@ -193,9 +205,27 @@ export function buildInvoiceDraftFromBooking(
   items: InvoiceLineItem[];
 } {
   const matchedPkg = findMatchingPackageForBooking(booking, packages);
-  const price = matchedPkg ? Math.max(0, matchedPkg.price_idr) : 0;
-  const isCompleted = booking.status === 'completed';
-  const defaultDp = isCompleted ? price : Math.round(price * 0.3);
+  const resolvedBookingPrice = Number(booking.package_price_idr ?? 0);
+  const price =
+    resolvedBookingPrice > 0
+      ? Math.max(0, resolvedBookingPrice)
+      : matchedPkg
+        ? Math.max(0, matchedPkg.price_idr)
+        : 0;
+  const isPaidFull =
+    booking.status === 'completed' || booking.payment_status === 'paid_in_full';
+  const storedDp = Number(booking.dp_amount_idr ?? 0);
+
+  let defaultDp = 0;
+  if (isPaidFull) {
+    defaultDp = price > 0 ? price : Math.max(0, storedDp);
+  } else if (storedDp > 0) {
+    defaultDp = price > 0 ? Math.min(price, Math.round(storedDp)) : Math.round(storedDp);
+  } else {
+    defaultDp = Math.round(price * 0.3);
+  }
+
+  const isFullyCovered = isPaidFull || (price > 0 && defaultDp >= price);
 
   const clientDisplayName = booking.partner_or_brand
     ? `${booking.client_name} & ${booking.partner_or_brand}`
@@ -203,7 +233,7 @@ export function buildInvoiceDraftFromBooking(
 
   return {
     invoiceNo: buildInvoiceNumberFromBooking(booking.booking_code, booking.booking_date),
-    status: isCompleted ? 'PAID' : 'UNPAID',
+    status: isFullyCovered ? 'PAID' : 'UNPAID',
     issueDate: todayIso,
     dueDate: booking.booking_date || todayIso,
     customer: {

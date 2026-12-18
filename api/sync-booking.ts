@@ -14,6 +14,7 @@ interface VercelApiResponse {
 }
 
 interface SheetBookingPayload {
+  action: 'sync_booking';
   booking_code: string;
   booking_date: string;
   session_time: string;
@@ -26,6 +27,16 @@ interface SheetBookingPayload {
   event_location: string;
   notes: string;
   status: string;
+  package_price_idr: number;
+  payment_option: string;
+  payment_option_label: string;
+  dp_percentage: number;
+  dp_amount_idr: number;
+  remaining_amount_idr: number;
+  payment_status: string;
+  payment_status_label: string;
+  payment_sender_name: string;
+  payment_proof_url: string;
 }
 
 function getEnvVar(name: string): string | undefined {
@@ -65,6 +76,27 @@ function sanitizeField(value: unknown, maxLength = 300): string {
   return value.trim().slice(0, maxLength);
 }
 
+function sanitizeMoney(value: unknown): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.round(num);
+}
+
+function sanitizeSafeProofUrl(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim().slice(0, 500);
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
 function parseAndValidatePayload(rawBody: unknown): SheetBookingPayload | null {
   let obj: Record<string, unknown> | null = null;
   if (typeof rawBody === 'string') {
@@ -90,7 +122,14 @@ function parseAndValidatePayload(rawBody: unknown): SheetBookingPayload | null {
     return null;
   }
 
+  const dpPercentageRaw = Number(obj.dp_percentage);
+  const dp_percentage =
+    dpPercentageRaw === 50 || dpPercentageRaw === 100 || dpPercentageRaw === 30
+      ? dpPercentageRaw
+      : 30;
+
   return {
+    action: 'sync_booking',
     booking_code,
     booking_date,
     session_time: sanitizeField(obj.session_time, 80),
@@ -103,6 +142,16 @@ function parseAndValidatePayload(rawBody: unknown): SheetBookingPayload | null {
     event_location: sanitizeField(obj.event_location, 240),
     notes: sanitizeField(obj.notes, 1000),
     status: sanitizeField(obj.status, 32) || 'pending',
+    package_price_idr: sanitizeMoney(obj.package_price_idr),
+    payment_option: sanitizeField(obj.payment_option, 24) || 'dp_30',
+    payment_option_label: sanitizeField(obj.payment_option_label, 48) || 'DP 30%',
+    dp_percentage,
+    dp_amount_idr: sanitizeMoney(obj.dp_amount_idr),
+    remaining_amount_idr: sanitizeMoney(obj.remaining_amount_idr),
+    payment_status: sanitizeField(obj.payment_status, 32) || 'unpaid',
+    payment_status_label: sanitizeField(obj.payment_status_label, 64) || 'Belum Upload Bukti',
+    payment_sender_name: sanitizeField(obj.payment_sender_name, 160),
+    payment_proof_url: sanitizeSafeProofUrl(obj.payment_proof_url),
   };
 }
 

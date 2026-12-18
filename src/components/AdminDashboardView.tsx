@@ -41,12 +41,13 @@ import type {
   SiteSettings,
 } from '../types/studio';
 import { formatIdrCurrency, formatIndonesianDate, getTodayWibDateString } from '../utils/dates';
-import { normalizePortalUrl } from '../utils/urlNormalizer';
+import { isSafeHttpUrl, normalizePortalUrl } from '../utils/urlNormalizer';
 import { sanitizeWhatsAppNumber } from '../utils/bookingValidation';
+import { getPaymentOptionLabel, getPaymentStatusLabel } from '../utils/paymentSchedule';
 import { buildSeparatedStudioLinks, isVercelPreviewHostname } from '../utils/appRouting';
 import { AdminGalleryTab } from './AdminGalleryTab';
 import { AdminInvoiceTab } from './AdminInvoiceTab';
-import { BookingDetailModal } from './BookingDetailModal';
+import { BookingDetailModal, type BookingPaymentPatch } from './BookingDetailModal';
 import { EditorialImage } from './EditorialImage';
 
 type AdminTab = 'bookings' | 'invoice' | 'gallery' | 'appearance' | 'packages' | 'portals';
@@ -232,6 +233,19 @@ export function AdminDashboardView({
       showToast('success', `Catatan admin untuk ${updated.booking_code} disimpan.`);
     } catch {
       showToast('error', 'Gagal menyimpan catatan admin.');
+    }
+  };
+
+  const handleUpdatePaymentInfo = async (id: string, patch: BookingPaymentPatch) => {
+    try {
+      const updated = await updateBooking(id, patch);
+      setBookings((prev) => prev.map((b) => (b.id === id ? updated : b)));
+      showToast(
+        'success',
+        `Pembayaran ${updated.booking_code} diperbarui (${getPaymentStatusLabel(updated.payment_status)}).`
+      );
+    } catch {
+      showToast('error', 'Gagal memperbarui status pembayaran booking.');
     }
   };
 
@@ -902,6 +916,39 @@ export function AdminDashboardView({
                           {item.client_whatsapp && (
                             <p className="tabular-nums-mono">WA: {item.client_whatsapp}</p>
                           )}
+                          {item.status !== 'blocked' && (
+                            <p className="text-[#141413]">
+                              Pembayaran:{' '}
+                              <span className="font-medium">
+                                {getPaymentOptionLabel(item.payment_option)}
+                              </span>
+                              {(item.dp_amount_idr ?? 0) > 0 && (
+                                <>
+                                  {' · '}
+                                  <span className="tabular-nums-mono">
+                                    {formatIdrCurrency(item.dp_amount_idr ?? 0)}
+                                  </span>
+                                </>
+                              )}
+                              {' · '}
+                              <span className="font-medium text-[#8C5E3C]">
+                                {getPaymentStatusLabel(item.payment_status)}
+                              </span>
+                              {item.payment_proof_url && isSafeHttpUrl(item.payment_proof_url) && (
+                                <>
+                                  {' · '}
+                                  <a
+                                    href={item.payment_proof_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="font-medium text-[#141413] underline underline-offset-2 hover:text-[#8C5E3C]"
+                                  >
+                                    Lihat Bukti TF
+                                  </a>
+                                </>
+                              )}
+                            </p>
+                          )}
                           {item.notes && <p className="text-[#141413]">Catatan klien: {item.notes}</p>}
                         </div>
 
@@ -1359,6 +1406,70 @@ export function AdminDashboardView({
               </div>
             </section>
 
+            {/* Rekening Bank & Ketentuan DP */}
+            <section className="border border-[#141413]/15 bg-[#FAF9F6] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141413]">
+                Rekening Transfer Bank Studio
+              </h2>
+              <p className="mt-1 text-xs text-[#5C5A55]">
+                Ditampilkan pada formulir booking klien, instruksi transfer DP, dan catatan faktur
+                invoice.
+              </p>
+              <div className="mt-5 grid gap-5 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="set-bank-name" className="block text-xs font-medium">
+                    Nama Bank
+                  </label>
+                  <input
+                    id="set-bank-name"
+                    type="text"
+                    value={draftSettings.bank_name}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({ ...prev, bank_name: e.target.value }))
+                    }
+                    placeholder="Bank Nagari"
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="set-bank-number" className="block text-xs font-medium">
+                    Nomor Rekening
+                  </label>
+                  <input
+                    id="set-bank-number"
+                    type="text"
+                    value={draftSettings.bank_account_number}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({
+                        ...prev,
+                        bank_account_number: e.target.value,
+                      }))
+                    }
+                    placeholder="03030210022066"
+                    className="tabular-nums-mono mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="set-bank-holder" className="block text-xs font-medium">
+                    Atas Nama Pemilik Rekening
+                  </label>
+                  <input
+                    id="set-bank-holder"
+                    type="text"
+                    value={draftSettings.bank_account_holder}
+                    onChange={(e) =>
+                      setDraftSettings((prev) => ({
+                        ...prev,
+                        bank_account_holder: e.target.value,
+                      }))
+                    }
+                    placeholder="Habibullah"
+                    className="mt-1.5 w-full border border-[#141413]/20 bg-white px-3 py-2 text-sm rounded-[2px]"
+                  />
+                </div>
+              </div>
+            </section>
+
             <div className="flex justify-end">
               <button
                 type="submit"
@@ -1795,6 +1906,7 @@ export function AdminDashboardView({
         onClose={() => setSelectedBookingId(null)}
         onSaveAdminNote={handleSaveAdminNote}
         onStatusChange={handleStatusChange}
+        onUpdatePayment={handleUpdatePaymentInfo}
         onDeleteBooking={handleDeleteBooking}
         onSyncToSheet={handleSyncBookingToSheet}
         onCreateInvoice={handleCreateInvoiceFromBooking}

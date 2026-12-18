@@ -1,5 +1,6 @@
 import type { BookingReceipt, BookingSubmissionInput } from '../types/studio';
-import { formatIndonesianDate, parseIsoDateParts } from './dates';
+import { formatIdrCurrency, formatIndonesianDate, parseIsoDateParts } from './dates';
+import { getPaymentOptionLabel } from './paymentSchedule';
 
 export type BookingFieldErrors = Partial<
   Record<
@@ -81,7 +82,20 @@ export function buildWhatsAppBookingUrl(
     `Jam Mulai: ${receipt.session_time}`,
     `Layanan & Paket: ${receipt.package_name}`,
     `Lokasi Foto: ${receipt.event_location}`,
-    `Mohon konfirmasi ketersediaan dan langkah selanjutnya. Terima kasih.`,
   ];
+
+  if ((receipt.package_price_idr ?? 0) > 0) {
+    lines.push(`Skema Pembayaran: ${getPaymentOptionLabel(receipt.payment_option)}`);
+    lines.push(`Nominal DP / Bayar: ${formatIdrCurrency(receipt.dp_amount_idr ?? 0)}`);
+    if ((receipt.remaining_amount_idr ?? 0) > 0) {
+      lines.push(`Sisa Pelunasan: ${formatIdrCurrency(receipt.remaining_amount_idr ?? 0)}`);
+    }
+  }
+
+  if (receipt.payment_proof_url) {
+    lines.push(`Bukti Transfer (Google Drive): ${receipt.payment_proof_url}`);
+  }
+
+  lines.push(`Mohon konfirmasi ketersediaan dan langkah selanjutnya. Terima kasih.`);
   return `https://wa.me/${target}?text=${encodeURIComponent(lines.join('\n'))}`;
 }

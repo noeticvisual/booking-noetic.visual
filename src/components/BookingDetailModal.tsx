@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
   Calendar,
+  CheckCircle2,
   Clock,
   Copy,
   ExternalLink,
   FileSpreadsheet,
   FileText,
   Instagram,
+  Landmark,
   Mail,
   MapPin,
   Package,
@@ -15,10 +17,27 @@ import {
   User,
   X,
 } from 'lucide-react';
-import type { BookingRecord, BookingStatus, PhotographyPackage } from '../types/studio';
+import type {
+  BookingRecord,
+  BookingStatus,
+  PaymentOption,
+  PaymentStatus,
+  PhotographyPackage,
+} from '../types/studio';
 import { formatIdrCurrency, formatIndonesianDate } from '../utils/dates';
 import { sanitizeWhatsAppNumber } from '../utils/bookingValidation';
 import { findMatchingPackageForBooking } from '../utils/invoiceUtils';
+import { getPaymentOptionLabel, getPaymentStatusLabel } from '../utils/paymentSchedule';
+import { isSafeHttpUrl } from '../utils/urlNormalizer';
+
+export interface BookingPaymentPatch {
+  payment_status?: PaymentStatus;
+  payment_option?: PaymentOption;
+  dp_percentage?: number;
+  dp_amount_idr?: number;
+  remaining_amount_idr?: number;
+  package_price_idr?: number;
+}
 
 interface BookingDetailModalProps {
   booking: BookingRecord | null;
@@ -28,6 +47,7 @@ interface BookingDetailModalProps {
   onClose: () => void;
   onSaveAdminNote: (bookingId: string, note: string) => Promise<void>;
   onStatusChange: (bookingId: string, status: BookingStatus) => Promise<void>;
+  onUpdatePayment: (bookingId: string, patch: BookingPaymentPatch) => Promise<void>;
   onDeleteBooking: (booking: BookingRecord) => Promise<void>;
   onSyncToSheet: (booking: BookingRecord) => Promise<void>;
   onCreateInvoice: (booking: BookingRecord) => void;
@@ -72,6 +92,7 @@ export function BookingDetailModal({
   onClose,
   onSaveAdminNote,
   onStatusChange,
+  onUpdatePayment,
   onDeleteBooking,
   onSyncToSheet,
   onCreateInvoice,
@@ -83,13 +104,19 @@ export function BookingDetailModal({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deletingBooking, setDeletingBooking] = useState(false);
   const [syncingSheet, setSyncingSheet] = useState(false);
+  const [paymentStatusDraft, setPaymentStatusDraft] = useState<PaymentStatus>('unpaid');
+  const [dpAmountDraft, setDpAmountDraft] = useState('0');
+  const [savingPayment, setSavingPayment] = useState(false);
 
   useEffect(() => {
     setNoteDraft(initialAdminNote);
     setConfirmingDelete(false);
     setDeletingBooking(false);
     setSyncingSheet(false);
-  }, [booking?.id, initialAdminNote]);
+    setPaymentStatusDraft(booking?.payment_status ?? 'unpaid');
+    setDpAmountDraft(String(booking?.dp_amount_idr ?? 0));
+    setSavingPayment(false);
+  }, [booking?.id, booking?.payment_status, booking?.dp_amount_idr, initialAdminNote]);
 
   useEffect(() => {
     if (!booking) return;
@@ -103,6 +130,13 @@ export function BookingDetailModal({
   if (!booking) return null;
 
   const matchedPkg = findMatchingPackageForBooking(booking, packages);
+  const resolvedPackagePrice =
+    (booking.package_price_idr ?? 0) > 0
+      ? Number(booking.package_price_idr)
+      : matchedPkg?.price_idr ?? 0;
+  const parsedDpDraft = Math.max(0, Math.round(Number(dpAmountDraft) || 0));
+  const calculatedRemaining =
+    resolvedPackagePrice > 0 ? Math.max(0, resolvedPackagePrice - parsedDpDraft) : 0;
   const waDigits = sanitizeWhatsAppNumber(booking.client_whatsapp);
   const waGreeting = encodeURIComponent(
     `Halo Kak ${booking.client_name}, terima kasih telah melakukan reservasi di ${vendorName}.\n` +
@@ -127,6 +161,29 @@ export function BookingDetailModal({
       await onStatusChange(booking.id, nextStatus);
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const handleSavePaymentPatch = async (override?: Partial<BookingPaymentPatch>) => {
+    setSavingPayment(true);
+    try {
+      const nextDp =
+        override?.dp_amount_idr !== undefined ? override.dp_amount_idr : parsedDpDraft;
+      const nextRemaining =
+        override?.remaining_amount_idr !== undefined
+          ? override.remaining_amount_idr
+          : resolvedPackagePrice > 0
+            ? Math.max(0, resolvedPackagePrice - nextDp)
+            : 0;
+      await onUpdatePayment(booking.id, {
+        package_price_idr: resolvedPackagePrice,
+        dp_amount_idr: nextDp,
+        remaining_amount_idr: nextRemaining,
+        payment_status: override?.payment_status ?? paymentStatusDraft,
+        ...(override ?? {}),
+      });
+    } finally {
+      setSavingPayment(false);
     }
   };
 
@@ -266,6 +323,164 @@ export function BookingDetailModal({
               </p>
             )}
           </section>
+
+          {/* Pembayaran, DP & Bukti Transfer */}
+          {booking.status !== 'blocked' && (
+            <section
+              className="border border-[#141413]/15 bg-[#FAF9F6] p-5 space-y-4"
+              data-testid="modal-payment-section"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413]/10 pb-3">
+                <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8C5E3C]">
+                  <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Pembayaran, DP &amp; Bukti Transfer</span>
+                </p>
+                <span className="text-xs font-medium text-[#141413]">
+                  {getPaymentStatusLabel(booking.payment_status)}
+                </span>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-4">
+                <div>
+                  <p className="text-[11px] text-[#5C5A55]">Skema Pilihan</p>
+                  <p className="mt-0.5 text-sm font-medium text-[#141413]">
+                    {getPaymentOptionLabel(booking.payment_option)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-[#5C5A55]">Harga Paket</p>
+                  <p className="tabular-nums-mono mt-0.5 text-sm font-medium text-[#141413]">
+                    {resolvedPackagePrice > 0 ? formatIdrCurrency(resolvedPackagePrice) : 'Custom'}
+                  </p>
+                </div>
+                <div>
+                  <label htmlFor="modal-dp-amount" className="block text-[11px] text-[#5C5A55]">
+                    Nominal DP Masuk (IDR)
+                  </label>
+                  <input
+                    id="modal-dp-amount"
+                    type="number"
+                    min={0}
+                    value={dpAmountDraft}
+                    onChange={(e) => setDpAmountDraft(e.target.value)}
+                    className="tabular-nums-mono mt-1 w-full border border-[#141413]/20 bg-white px-2.5 py-1.5 text-xs text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <p className="text-[11px] text-[#5C5A55]">Sisa Pelunasan</p>
+                  <p className="tabular-nums-mono mt-1 text-sm font-semibold text-[#8C5E3C]">
+                    {resolvedPackagePrice > 0 ? formatIdrCurrency(calculatedRemaining) : '—'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-4 border-t border-[#141413]/10 pt-3 sm:grid-cols-2 sm:items-end">
+                <div>
+                  <label
+                    htmlFor="modal-payment-status"
+                    className="block text-[11px] text-[#5C5A55]"
+                  >
+                    Status Verifikasi Pembayaran
+                  </label>
+                  <select
+                    id="modal-payment-status"
+                    value={paymentStatusDraft}
+                    onChange={(e) => setPaymentStatusDraft(e.target.value as PaymentStatus)}
+                    className="mt-1 w-full border border-[#141413]/20 bg-white px-2.5 py-1.5 text-xs text-[#141413] rounded-[2px] focus:border-[#8C5E3C] focus:outline-none"
+                  >
+                    <option value="unpaid">Belum Upload Bukti</option>
+                    <option value="waiting_verification">Menunggu Verifikasi DP</option>
+                    <option value="dp_paid">DP Terverifikasi</option>
+                    <option value="paid_in_full">Lunas Terverifikasi</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                  <button
+                    type="button"
+                    disabled={savingPayment}
+                    onClick={() => {
+                      setPaymentStatusDraft('dp_paid');
+                      void handleSavePaymentPatch({ payment_status: 'dp_paid' });
+                    }}
+                    className="inline-flex items-center gap-1.5 border border-[#166534]/40 bg-[#F0FDF4] px-3 py-1.5 text-xs font-medium text-[#166534] rounded-[2px] hover:bg-[#DCFCE7] disabled:opacity-50 cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Verifikasi DP Masuk</span>
+                  </button>
+                  {resolvedPackagePrice > 0 && (
+                    <button
+                      type="button"
+                      disabled={savingPayment}
+                      onClick={() => {
+                        setPaymentStatusDraft('paid_in_full');
+                        setDpAmountDraft(String(resolvedPackagePrice));
+                        void handleSavePaymentPatch({
+                          payment_status: 'paid_in_full',
+                          dp_amount_idr: resolvedPackagePrice,
+                          remaining_amount_idr: 0,
+                        });
+                      }}
+                      className="border border-[#141413]/25 bg-white px-3 py-1.5 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4] disabled:opacity-50 cursor-pointer"
+                    >
+                      Tandai Lunas
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={savingPayment}
+                    onClick={() => void handleSavePaymentPatch()}
+                    className="bg-[#141413] px-3 py-1.5 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C] disabled:opacity-50 cursor-pointer"
+                  >
+                    {savingPayment ? 'Menyimpan...' : 'Simpan Info Pembayaran'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Bukti Transfer Google Drive */}
+              <div className="border-t border-[#141413]/10 pt-3">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#5C5A55]">
+                  Arsip Bukti Transfer Klien (Google Drive)
+                </p>
+                {booking.payment_proof_url ? (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border border-[#141413]/12 bg-white p-3">
+                    <div className="min-w-0 flex-1 space-y-0.5 text-xs">
+                      <p className="font-medium text-[#141413] truncate">
+                        Pengirim: {booking.payment_sender_name || booking.client_name}
+                      </p>
+                      <p className="text-[11px] text-[#5C5A55] truncate">
+                        {booking.payment_proof_name || 'Bukti Transfer'}
+                        {booking.payment_uploaded_at
+                          ? ` · Diunggah ${formatDateTimeWib(booking.payment_uploaded_at)}`
+                          : ''}
+                      </p>
+                    </div>
+                    {isSafeHttpUrl(booking.payment_proof_url) ? (
+                      <a
+                        href={booking.payment_proof_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 bg-[#8C5E3C] px-3 py-1.5 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#734B2E]"
+                      >
+                        <span>Lihat Bukti TF (Drive)</span>
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    ) : booking.payment_proof_url.startsWith('data:image/') ? (
+                      <img
+                        src={booking.payment_proof_url}
+                        alt="Pratinjau bukti transfer klien"
+                        className="h-14 w-14 border border-[#141413]/15 object-cover"
+                      />
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="mt-1.5 text-xs text-[#5C5A55]">
+                    Klien belum mengunggah bukti transfer melalui form booking.
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
 
           {/* Data Kontak Klien Lengkap */}
           <section className="border border-[#141413]/15 bg-[#FAF9F6] p-5">

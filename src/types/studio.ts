@@ -2,6 +2,8 @@ export type HeroPreset = 'split' | 'cover' | 'trio';
 export type PortalMode = 'embed' | 'card';
 export type ExternalBookingMode = 'native' | 'embed' | 'card';
 export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'blocked';
+export type PaymentOption = 'dp_30' | 'dp_50' | 'full';
+export type PaymentStatus = 'unpaid' | 'waiting_verification' | 'dp_paid' | 'paid_in_full';
 
 export const SERVICE_CATEGORIES = [
   'Graduation',
@@ -56,6 +58,9 @@ export interface SiteSettings {
   photo_sorting_url: string;
   photo_sorting_mode: PortalMode;
   booking_terms: string;
+  bank_name: string;
+  bank_account_number: string;
+  bank_account_holder: string;
   updated_at?: string;
 }
 
@@ -93,6 +98,16 @@ export interface BookingRecord {
   session_time: string;
   package_id: string | null;
   package_name: string;
+  package_price_idr?: number;
+  payment_option?: PaymentOption;
+  dp_percentage?: number;
+  dp_amount_idr?: number;
+  remaining_amount_idr?: number;
+  payment_status?: PaymentStatus;
+  payment_proof_url?: string;
+  payment_proof_name?: string;
+  payment_sender_name?: string;
+  payment_uploaded_at?: string | null;
   client_name: string;
   partner_or_brand: string;
   client_whatsapp: string;
@@ -116,6 +131,7 @@ export interface BookingSubmissionInput {
   session_time: string;
   package_id: string | null;
   package_name: string;
+  payment_option?: PaymentOption;
   client_name: string;
   partner_or_brand: string;
   client_whatsapp: string;
@@ -133,4 +149,14 @@ export interface BookingReceipt {
   client_name: string;
   session_time: string;
   event_location: string;
+  client_whatsapp?: string;
+  package_price_idr?: number;
+  payment_option?: PaymentOption;
+  dp_percentage?: number;
+  dp_amount_idr?: number;
+  remaining_amount_idr?: number;
+  payment_status?: PaymentStatus;
+  payment_proof_url?: string;
+  payment_proof_name?: string;
+  payment_sender_name?: string;
 }

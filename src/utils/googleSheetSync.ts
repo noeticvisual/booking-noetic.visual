@@ -1,4 +1,5 @@
 import type { BookingReceipt, BookingRecord, BookingSubmissionInput } from '../types/studio';
+import { getPaymentOptionLabel, getPaymentStatusLabel } from './paymentSchedule';
 
 export const DEFAULT_GOOGLE_SHEET_WEBHOOK_URL =
   'https://script.google.com/macros/s/AKfycbzg6jAHiSmFm9QzKxGZ5ltY72CbD1H1neLP0SksLAJRymM5ykS7BVtBxOAFYJnaQYIayg/exec';
@@ -6,6 +7,7 @@ export const DEFAULT_GOOGLE_SHEET_WEBHOOK_URL =
 export const DEFAULT_GOOGLE_SHEET_PROXY_PATH = '/api/sync-booking';
 
 export interface GoogleSheetBookingPayload {
+  action?: 'sync_booking';
   booking_code: string;
   booking_date: string;
   session_time: string;
@@ -18,6 +20,16 @@ export interface GoogleSheetBookingPayload {
   event_location: string;
   notes: string;
   status: string;
+  package_price_idr: number;
+  payment_option: string;
+  payment_option_label: string;
+  dp_percentage: number;
+  dp_amount_idr: number;
+  remaining_amount_idr: number;
+  payment_status: string;
+  payment_status_label: string;
+  payment_sender_name: string;
+  payment_proof_url: string;
 }
 
 export function resolveGoogleSheetWebhookUrl(envOverride?: string): string | null {
@@ -48,7 +60,20 @@ export function buildGoogleSheetBookingPayload(
   receipt: BookingReceipt,
   input: BookingSubmissionInput
 ): GoogleSheetBookingPayload {
+  const paymentOption = receipt.payment_option ?? input.payment_option ?? 'dp_30';
+  const dpPercentage =
+    receipt.dp_percentage ??
+    (paymentOption === 'full' ? 100 : paymentOption === 'dp_50' ? 50 : 30);
+  const packagePriceIdr = Math.max(0, Math.round(receipt.package_price_idr ?? 0));
+  const dpAmountIdr = Math.max(0, Math.round(receipt.dp_amount_idr ?? 0));
+  const remainingAmountIdr = Math.max(
+    0,
+    Math.round(receipt.remaining_amount_idr ?? Math.max(0, packagePriceIdr - dpAmountIdr))
+  );
+  const paymentStatus = receipt.payment_status ?? 'unpaid';
+
   return {
+    action: 'sync_booking',
     booking_code: receipt.booking_code,
     booking_date: receipt.booking_date,
     session_time: receipt.session_time || input.session_time,
@@ -61,6 +86,16 @@ export function buildGoogleSheetBookingPayload(
     event_location: input.event_location.trim(),
     notes: input.notes.trim(),
     status: receipt.status || 'pending',
+    package_price_idr: packagePriceIdr,
+    payment_option: paymentOption,
+    payment_option_label: getPaymentOptionLabel(paymentOption),
+    dp_percentage: dpPercentage,
+    dp_amount_idr: dpAmountIdr,
+    remaining_amount_idr: remainingAmountIdr,
+    payment_status: paymentStatus,
+    payment_status_label: getPaymentStatusLabel(paymentStatus),
+    payment_sender_name: (receipt.payment_sender_name ?? '').trim(),
+    payment_proof_url: (receipt.payment_proof_url ?? '').trim(),
   };
 }
 
@@ -75,12 +110,23 @@ export function buildGoogleSheetPayloadFromRecord(
     client_name: booking.client_name,
     session_time: booking.session_time,
     event_location: booking.event_location,
+    client_whatsapp: booking.client_whatsapp,
+    package_price_idr: booking.package_price_idr ?? 0,
+    payment_option: booking.payment_option ?? 'dp_30',
+    dp_percentage: booking.dp_percentage ?? 30,
+    dp_amount_idr: booking.dp_amount_idr ?? 0,
+    remaining_amount_idr: booking.remaining_amount_idr ?? 0,
+    payment_status: booking.payment_status ?? 'unpaid',
+    payment_proof_url: booking.payment_proof_url ?? '',
+    payment_proof_name: booking.payment_proof_name ?? '',
+    payment_sender_name: booking.payment_sender_name ?? '',
   };
   const input: BookingSubmissionInput = {
     booking_date: booking.booking_date,
     session_time: booking.session_time,
     package_id: booking.package_id,
     package_name: booking.package_name,
+    payment_option: booking.payment_option ?? 'dp_30',
     client_name: booking.client_name,
     partner_or_brand: booking.partner_or_brand,
     client_whatsapp: booking.client_whatsapp,

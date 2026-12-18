@@ -10,6 +10,8 @@ import type {
   BookingReceipt,
   BookingStatus,
   BookingSubmissionInput,
+  PaymentOption,
+  PaymentStatus,
   PhotographyPackage,
   PortfolioShowcaseItem,
   PublicCalendarEntry,
@@ -17,6 +19,11 @@ import type {
 } from '../types/studio';
 import { getTodayWibDateString, parseIsoDateParts } from '../utils/dates';
 import { compressGalleryImageFile, isSafeImageSource } from '../utils/imageMedia';
+import {
+  calculatePaymentAmounts,
+  getPaymentOptionLabel,
+  resolvePaymentOptionForDate,
+} from '../utils/paymentSchedule';
 import {
   buildGoogleSheetPayloadFromRecord,
   resolveGoogleSheetWebhookUrl,
@@ -720,10 +727,20 @@ export async function getPublicCalendar(
     .sort((a, b) => a.booking_date.localeCompare(b.booking_date));
 }
 
-export async function submitBooking(input: BookingSubmissionInput): Promise<BookingReceipt> {
+export async function submitBooking(
+  input: BookingSubmissionInput,
+  options?: { knownPackagePriceIdr?: number }
+): Promise<BookingReceipt> {
+  const today = getTodayWibDateString();
+  const resolvedOption = resolvePaymentOptionForDate(
+    input.payment_option,
+    input.booking_date,
+    today
+  );
   const sb = getSupabase();
+
   if (sb) {
-    const { data, error } = await sb.rpc('submit_booking', {
+    const baseRpcParams = {
       p_booking_date: input.booking_date,
       p_session_time: input.session_time,
       p_package_id: input.package_id,
@@ -735,7 +752,20 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
       p_client_instagram: input.client_instagram,
       p_event_location: input.event_location,
       p_notes: input.notes,
+    };
+
+    let { data, error } = await sb.rpc('submit_booking', {
+      ...baseRpcParams,
+      p_payment_option: resolvedOption,
     });
+
+    // Fallback gracefully if Supabase SQL hasn't been migrated to 12-arg submit_booking yet
+    if (error && error.code === 'PGRST202') {
+      const legacy = await sb.rpc('submit_booking', baseRpcParams);
+      data = legacy.data;
+      error = legacy.error;
+    }
+
     if (error) {
       if (error.code === '23505' || error.message.includes('DATE_ALREADY_BOOKED')) {
         throw new Error('DATE_ALREADY_BOOKED');
@@ -748,15 +778,38 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
       }
       throw error;
     }
-    const row = Array.isArray(data) ? data[0] : data;
+    const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown>;
+    const fallbackAmounts = calculatePaymentAmounts(
+      options?.knownPackagePriceIdr ?? 0,
+      resolvedOption
+    );
     const receipt: BookingReceipt = {
-      booking_code: row.booking_code,
-      booking_date: row.booking_date,
-      package_name: row.package_name,
-      status: row.status,
+      booking_code: String(row.booking_code ?? ''),
+      booking_date: String(row.booking_date ?? input.booking_date),
+      package_name: String(row.package_name ?? input.package_name),
+      status: (row.status as BookingStatus) ?? 'pending',
       client_name: input.client_name.trim(),
       session_time: input.session_time,
       event_location: input.event_location.trim(),
+      client_whatsapp: input.client_whatsapp.trim(),
+      package_price_idr:
+        row.package_price_idr !== undefined
+          ? Number(row.package_price_idr)
+          : fallbackAmounts.packagePriceIdr,
+      payment_option: (row.payment_option as PaymentOption) ?? resolvedOption,
+      dp_percentage:
+        row.dp_percentage !== undefined
+          ? Number(row.dp_percentage)
+          : fallbackAmounts.dpPercentage,
+      dp_amount_idr:
+        row.dp_amount_idr !== undefined
+          ? Number(row.dp_amount_idr)
+          : fallbackAmounts.dpAmountIdr,
+      remaining_amount_idr:
+        row.remaining_amount_idr !== undefined
+          ? Number(row.remaining_amount_idr)
+          : fallbackAmounts.remainingAmountIdr,
+      payment_status: (row.payment_status as PaymentStatus) ?? 'unpaid',
     };
     const sheetUrl = resolveGoogleSheetWebhookUrl(
       import.meta.env.VITE_GOOGLE_SHEET_WEBHOOK_URL as string | undefined
@@ -767,7 +820,6 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
   }
 
   // Local preview mode: mirror exact server RPC validation and partial unique index
-  const today = getTodayWibDateString();
   if (!parseIsoDateParts(input.booking_date) || input.booking_date < today) {
     throw new Error('INVALID_OR_PAST_DATE');
   }
@@ -795,6 +847,10 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
     : undefined;
   const resolvedPackageName =
     matchedPkg?.name ?? (input.package_name.trim() || 'Custom Session');
+  const resolvedPrice = matchedPkg
+    ? Math.max(0, matchedPkg.price_idr)
+    : Math.max(0, options?.knownPackagePriceIdr ?? 0);
+  const amounts = calculatePaymentAmounts(resolvedPrice, resolvedOption);
 
   const nowIso = new Date().toISOString();
   const code = generateBookingCode(input.booking_date);
@@ -805,6 +861,16 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
     session_time: input.session_time || 'Full Day (Fleksibel)',
     package_id: matchedPkg ? matchedPkg.id : null,
     package_name: resolvedPackageName,
+    package_price_idr: amounts.packagePriceIdr,
+    payment_option: amounts.paymentOption,
+    dp_percentage: amounts.dpPercentage,
+    dp_amount_idr: amounts.dpAmountIdr,
+    remaining_amount_idr: amounts.remainingAmountIdr,
+    payment_status: 'unpaid',
+    payment_proof_url: '',
+    payment_proof_name: '',
+    payment_sender_name: '',
+    payment_uploaded_at: null,
     client_name: input.client_name.trim(),
     partner_or_brand: input.partner_or_brand.trim(),
     client_whatsapp: input.client_whatsapp.trim(),
@@ -827,6 +893,13 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
     client_name: record.client_name,
     session_time: record.session_time,
     event_location: record.event_location,
+    client_whatsapp: record.client_whatsapp,
+    package_price_idr: record.package_price_idr,
+    payment_option: record.payment_option,
+    dp_percentage: record.dp_percentage,
+    dp_amount_idr: record.dp_amount_idr,
+    remaining_amount_idr: record.remaining_amount_idr,
+    payment_status: record.payment_status,
   };
   const sheetUrl = resolveGoogleSheetWebhookUrl(
     import.meta.env.VITE_GOOGLE_SHEET_WEBHOOK_URL as string | undefined
@@ -834,6 +907,166 @@ export async function submitBooking(input: BookingSubmissionInput): Promise<Book
   await syncBookingToGoogleSheet(localReceipt, input, { webhookUrl: sheetUrl });
   notifyStudioSync('bookings');
   return localReceipt;
+}
+
+export async function uploadPaymentProofToStudioDrive(params: {
+  receipt: BookingReceipt;
+  clientWhatsapp: string;
+  senderName: string;
+  file: File;
+}): Promise<{
+  payment_proof_url: string;
+  payment_proof_name: string;
+  payment_sender_name: string;
+  payment_status: PaymentStatus;
+}> {
+  const { receipt, clientWhatsapp, senderName, file } = params;
+  const compressed = await compressGalleryImageFile(file, {
+    maxDimension: 1280,
+    quality: 0.82,
+  });
+
+  const base64Marker = ';base64,';
+  const markerIdx = compressed.dataUrl.indexOf(base64Marker);
+  const rawBase64 = markerIdx >= 0 ? compressed.dataUrl.slice(markerIdx + base64Marker.length) : '';
+  if (!rawBase64) {
+    throw new Error('Gagal membaca data foto bukti transfer.');
+  }
+
+  const cleanSender = senderName.trim() || receipt.client_name;
+  const cleanFileName = `${receipt.booking_code}_${cleanSender.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32)}.jpg`;
+  const sb = getSupabase();
+
+  let uploadedUrl = '';
+  let uploadedName = cleanFileName;
+
+  const response = await fetch('/api/upload-payment-proof', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      booking_code: receipt.booking_code,
+      booking_date: receipt.booking_date,
+      client_name: receipt.client_name,
+      package_name: receipt.package_name,
+      payment_option: receipt.payment_option ?? 'dp_30',
+      payment_option_label: getPaymentOptionLabel(receipt.payment_option),
+      dp_amount_idr: receipt.dp_amount_idr ?? 0,
+      sender_name: cleanSender,
+      file_name: cleanFileName,
+      mime_type: compressed.mimeType,
+      file_base64: rawBase64,
+    }),
+  }).catch(() => null);
+
+  if (response && (response.status === 404 || response.status === 405)) {
+    if (!sb) {
+      // Local Vite preview without serverless proxy: retain local compressed image preview
+      uploadedUrl = compressed.dataUrl;
+    } else {
+      throw new Error(
+        'Endpoint upload Google Drive belum aktif. Pastikan perubahan sudah di-deploy di Vercel.'
+      );
+    }
+  } else if (!response) {
+    if (!sb) {
+      uploadedUrl = compressed.dataUrl;
+    } else {
+      throw new Error('Koneksi terputus saat mengunggah bukti transfer.');
+    }
+  } else {
+    const json = (await response.json().catch(() => ({}))) as {
+      ok?: boolean;
+      fileUrl?: string;
+      fileName?: string;
+      error?: string;
+    };
+    if (!response.ok || !json.ok || !json.fileUrl) {
+      throw new Error(
+        json.error ||
+          'Gagal menyimpan bukti transfer ke Google Drive. Pastikan Google Apps Script sudah diperbarui.'
+      );
+    }
+    uploadedUrl = json.fileUrl;
+    uploadedName = json.fileName || cleanFileName;
+  }
+
+  let nextPaymentStatus: PaymentStatus = 'waiting_verification';
+
+  if (sb) {
+    const { data, error } = await sb.rpc('submit_payment_proof', {
+      p_booking_code: receipt.booking_code,
+      p_client_whatsapp: clientWhatsapp,
+      p_proof_url: uploadedUrl,
+      p_proof_name: uploadedName,
+      p_sender_name: cleanSender,
+    });
+    if (error && error.code !== 'PGRST202') {
+      throw error;
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    if (row && typeof row === 'object' && 'payment_status' in row) {
+      nextPaymentStatus = (row.payment_status as PaymentStatus) || 'waiting_verification';
+    }
+  } else {
+    const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
+    const updatedAll = all.map((b) =>
+      b.booking_code === receipt.booking_code
+        ? {
+            ...b,
+            payment_proof_url: uploadedUrl,
+            payment_proof_name: uploadedName,
+            payment_sender_name: cleanSender,
+            payment_uploaded_at: new Date().toISOString(),
+            payment_status:
+              b.payment_status === 'dp_paid' || b.payment_status === 'paid_in_full'
+                ? b.payment_status
+                : ('waiting_verification' as PaymentStatus),
+            updated_at: new Date().toISOString(),
+          }
+        : b
+    );
+    writeJsonStorage(STORAGE_KEYS.bookings, updatedAll);
+  }
+
+  // Non-blocking sync to keep Spreadsheet columns in sync if needed
+  const sheetUrl = resolveGoogleSheetWebhookUrl(
+    import.meta.env.VITE_GOOGLE_SHEET_WEBHOOK_URL as string | undefined
+  );
+  if (sheetUrl && uploadedUrl.startsWith('http')) {
+    const updatedReceipt: BookingReceipt = {
+      ...receipt,
+      payment_status: nextPaymentStatus,
+      payment_proof_url: uploadedUrl,
+      payment_proof_name: uploadedName,
+      payment_sender_name: cleanSender,
+    };
+    const inputForSheet: BookingSubmissionInput = {
+      booking_date: receipt.booking_date,
+      session_time: receipt.session_time,
+      package_id: null,
+      package_name: receipt.package_name,
+      payment_option: receipt.payment_option,
+      client_name: receipt.client_name,
+      partner_or_brand: '',
+      client_whatsapp: clientWhatsapp,
+      client_email: '',
+      client_instagram: '',
+      event_location: receipt.event_location,
+      notes: '',
+    };
+    void syncBookingToGoogleSheet(updatedReceipt, inputForSheet, {
+      webhookUrl: sheetUrl,
+      waitBudgetMs: 4000,
+    });
+  }
+
+  notifyStudioSync('bookings');
+  return {
+    payment_proof_url: uploadedUrl,
+    payment_proof_name: uploadedName,
+    payment_sender_name: cleanSender,
+    payment_status: nextPaymentStatus,
+  };
 }
 
 export async function getAdminBookings(): Promise<BookingRecord[]> {
@@ -855,7 +1088,16 @@ export async function getAdminBookings(): Promise<BookingRecord[]> {
 
 export async function updateBooking(
   id: string,
-  patch: { status?: BookingStatus; admin_note?: string }
+  patch: {
+    status?: BookingStatus;
+    admin_note?: string;
+    payment_status?: PaymentStatus;
+    payment_option?: PaymentOption;
+    dp_percentage?: number;
+    dp_amount_idr?: number;
+    remaining_amount_idr?: number;
+    package_price_idr?: number;
+  }
 ): Promise<BookingRecord> {
   const sb = getSupabase();
   if (sb) {
@@ -875,8 +1117,12 @@ export async function updateBooking(
       }
       throw error;
     }
+    const updatedRow = data as BookingRecord;
     notifyStudioSync('bookings');
-    return data as BookingRecord;
+    if (updatedRow.status !== 'blocked') {
+      void syncExistingBookingToGoogleSheet(updatedRow);
+    }
+    return updatedRow;
   }
 
   assertLocalPreviewAdmin();
@@ -906,6 +1152,9 @@ export async function updateBooking(
     all.map((b) => (b.id === id ? updatedRecord : b))
   );
   notifyStudioSync('bookings');
+  if (updatedRecord.status !== 'blocked') {
+    void syncExistingBookingToGoogleSheet(updatedRecord);
+  }
   return updatedRecord;
 }
 

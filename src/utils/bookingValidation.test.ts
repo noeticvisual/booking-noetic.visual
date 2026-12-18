@@ -98,7 +98,7 @@ test('validateBookingInput allows optional empty email and rejects malformed non
   assert.ok(errsBadEmail.client_email);
 });
 
-test('buildWhatsAppBookingUrl generates encoded wa.me message with booking code', () => {
+test('buildWhatsAppBookingUrl generates encoded wa.me message with booking code, DP info, and Drive URL', () => {
   const url = buildWhatsAppBookingUrl('089504693849', {
     booking_code: 'NV-261225-A1B2',
     booking_date: '2026-12-25',
@@ -107,7 +107,17 @@ test('buildWhatsAppBookingUrl generates encoded wa.me message with booking code'
     client_name: 'Nadia Putri',
     session_time: '09:00 WIB',
     event_location: 'Batusangkar',
+    package_price_idr: 5000000,
+    payment_option: 'dp_50',
+    dp_percentage: 50,
+    dp_amount_idr: 2500000,
+    remaining_amount_idr: 2500000,
+    payment_proof_url: 'https://drive.google.com/file/d/proof-1/view',
   });
   assert.ok(url.startsWith('https://wa.me/6289504693849?text='));
-  assert.ok(decodeURIComponent(url).includes('NV-261225-A1B2'));
+  const decoded = decodeURIComponent(url);
+  assert.ok(decoded.includes('NV-261225-A1B2'));
+  assert.ok(decoded.includes('DP 50%'));
+  assert.ok(decoded.includes('2.500.000'));
+  assert.ok(decoded.includes('https://drive.google.com/file/d/proof-1/view'));
 });
