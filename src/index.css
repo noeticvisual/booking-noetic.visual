@@ -33,3 +33,63 @@
 .text-balance {
   text-wrap: balance;
 }
+
+.album-track {
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.album-track-dragging {
+  transition: none;
+}
+
+.album-progress-fill {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: left center;
+}
+
+@keyframes albumModalReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes albumBackdropReveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.album-modal-backdrop {
+  animation: albumBackdropReveal 220ms ease-out both;
+}
+
+.album-modal-sheet {
+  animation: albumModalReveal 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.album-sheet-back {
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album-track,
+  .album-progress-fill,
+  .album-sheet-back {
+    transition: none !important;
+  }
+
+  .album-modal-backdrop,
+  .album-modal-sheet {
+    animation: none !important;
+  }
+}
+

@@ -9,6 +9,12 @@ import {
   SERVICE_CATEGORIES,
   type PortfolioShowcaseItem,
 } from '../types/studio';
+import {
+  MAX_ALBUM_PHOTOS_PER_SESSION,
+  RECOMMENDED_MIN_ALBUM_PHOTOS,
+  clampNewExtraAlbumFiles,
+  getAlbumQuotaSummary,
+} from '../utils/portfolioAlbum';
 import { EditorialImage } from './EditorialImage';
 
 interface AdminGalleryTabProps {
@@ -92,17 +98,35 @@ export function AdminGalleryTab({
     e.target.value = '';
     if (files.length === 0) return;
 
+    const { allowedCount, skippedCount } = clampNewExtraAlbumFiles(
+      albumImages.length,
+      files.length,
+      true
+    );
+
+    if (allowedCount <= 0) {
+      onNotify(
+        'error',
+        `Batas maksimal ${MAX_ALBUM_PHOTOS_PER_SESSION} foto per sesi (1 sampul + 14 album) telah tercapai. Hapus sebagian foto jika ingin mengganti.`
+      );
+      return;
+    }
+
+    const filesToUpload = files.slice(0, allowedCount);
+
     setUploadingAlbum(true);
     try {
       const uploaded: string[] = [];
-      for (const file of files) {
+      for (const file of filesToUpload) {
         const url = await uploadStudioImageFromGallery(file, 'portfolio');
         uploaded.push(url);
       }
       setAlbumImages((prev) => [...prev, ...uploaded]);
       onNotify(
         'success',
-        `${uploaded.length} foto tambahan siap di album. Klik Simpan untuk menyimpan permanen.`
+        skippedCount > 0
+          ? `${uploaded.length} foto ditambahkan (${skippedCount} dilewati karena batas ${MAX_ALBUM_PHOTOS_PER_SESSION} foto per sesi). Klik Simpan untuk menyimpan permanen.`
+          : `${uploaded.length} foto tambahan siap di album. Klik Simpan untuk menyimpan permanen.`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto album.';
@@ -202,14 +226,31 @@ export function AdminGalleryTab({
     e.target.value = '';
     if (files.length === 0) return;
 
+    const existingAlbum = item.album_images ?? [];
+    const { allowedCount, skippedCount } = clampNewExtraAlbumFiles(
+      existingAlbum.length,
+      files.length,
+      true
+    );
+
+    if (allowedCount <= 0) {
+      onNotify(
+        'error',
+        `Album "${item.title}" sudah mencapai batas ${MAX_ALBUM_PHOTOS_PER_SESSION} foto per sesi. Foto lama tetap aman.`
+      );
+      return;
+    }
+
+    const filesToUpload = files.slice(0, allowedCount);
+
     setAddingAlbumId(item.id);
     try {
       const uploaded: string[] = [];
-      for (const file of files) {
+      for (const file of filesToUpload) {
         const url = await uploadStudioImageFromGallery(file, 'portfolio');
         uploaded.push(url);
       }
-      const nextAlbum = [...(item.album_images ?? []), ...uploaded];
+      const nextAlbum = [...existingAlbum, ...uploaded];
       const saved = await savePortfolioPhoto({
         ...item,
         album_images: nextAlbum,
@@ -221,7 +262,9 @@ export function AdminGalleryTab({
       }
       onNotify(
         'success',
-        `${uploaded.length} foto baru berhasil ditambahkan ke album "${saved.title}" dan disimpan permanen.`
+        skippedCount > 0
+          ? `${uploaded.length} foto ditambahkan ke "${saved.title}" (${skippedCount} dilewati karena batas maksimal ${MAX_ALBUM_PHOTOS_PER_SESSION} foto per sesi).`
+          : `${uploaded.length} foto baru berhasil ditambahkan ke album "${saved.title}" dan disimpan permanen.`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menambah foto ke album.';
@@ -268,6 +311,10 @@ export function AdminGalleryTab({
 
   const visiblePhotos =
     filterCat === 'Semua' ? photos : photos.filter((p) => p.category === filterCat);
+  const formTotalPhotos = (imageSrc.trim() ? 1 : 0) + albumImages.length;
+  const formQuota = getAlbumQuotaSummary(formTotalPhotos);
+  const formClamp = clampNewExtraAlbumFiles(albumImages.length, 1, true);
+  const formCanAddMore = formClamp.remainingSlots > 0;
 
   return (
     <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
@@ -326,31 +373,60 @@ export function AdminGalleryTab({
 
         {/* Additional Album Photos Upload */}
         <div className="border border-[#141413]/12 bg-white p-3.5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-medium text-[#141413]">
-                Foto Tambahan Album ({albumImages.length})
+                Foto Album Sesi{' '}
+                <span className="tabular-nums-mono text-[#8C5E3C]">
+                  ({formTotalPhotos} / {MAX_ALBUM_PHOTOS_PER_SESSION})
+                </span>
               </p>
-              <p className="text-[11px] text-[#5C5A55]">
-                Klien dapat membuka album ini saat melihat kartu portofolio.
+              <p
+                className={`text-[11px] ${
+                  formQuota.tone === 'ideal'
+                    ? 'text-[#166534]'
+                    : formQuota.tone === 'full' || formQuota.tone === 'over'
+                    ? 'text-[#8C5E3C]'
+                    : 'text-[#5C5A55]'
+                }`}
+              >
+                {formQuota.statusLabel} (1 sampul + {albumImages.length} tambahan)
               </p>
             </div>
             <label
               htmlFor="gallery-album-files-input"
-              className="inline-flex items-center gap-1.5 border border-[#8C5E3C] px-3 py-1.5 text-xs font-medium text-[#8C5E3C] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer whitespace-nowrap shrink-0"
+              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium rounded-[2px] whitespace-nowrap shrink-0 ${
+                formCanAddMore && !uploadingAlbum
+                  ? 'border-[#8C5E3C] text-[#8C5E3C] hover:bg-[#EFECE4] cursor-pointer'
+                  : 'border-[#141413]/20 text-[#5C5A55]/70 bg-[#EFECE4]/50 cursor-not-allowed'
+              }`}
             >
               <Images className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{uploadingAlbum ? 'Mengunggah...' : '+ Tambah ke Album'}</span>
+              <span>
+                {uploadingAlbum
+                  ? 'Mengunggah...'
+                  : formCanAddMore
+                  ? '+ Tambah ke Album'
+                  : 'Batas 15 Foto'}
+              </span>
               <input
                 id="gallery-album-files-input"
                 type="file"
                 multiple
                 accept="image/jpeg,image/png,image/webp,image/avif"
-                disabled={uploadingAlbum}
+                disabled={uploadingAlbum || !formCanAddMore}
                 onChange={handleAlbumFilesSelectedForForm}
                 className="sr-only"
               />
             </label>
+          </div>
+          <div className="h-[2px] w-full bg-[#141413]/10">
+            <div
+              className="album-progress-fill h-full w-full bg-[#8C5E3C]"
+              style={{
+                transform: `scaleX(${Math.min(1, formTotalPhotos / MAX_ALBUM_PHOTOS_PER_SESSION)})`,
+              }}
+            />
           </div>
 
           {albumImages.length > 0 && (
@@ -502,8 +578,11 @@ export function AdminGalleryTab({
               Portofolio &amp; Album Terpasang ({photos.length})
             </p>
             <p className="mt-0.5 text-[11px] text-[#5C5A55]">
-              Foto sampul dan tambahan album tersimpan permanen kecuali Anda mengganti atau
-              menghapusnya.
+              Foto lama tetap aman tersimpan. Penambahan foto baru dibatasi maksimal{' '}
+              <span className="tabular-nums-mono font-medium text-[#141413]">
+                {RECOMMENDED_MIN_ALBUM_PHOTOS}–{MAX_ALBUM_PHOTOS_PER_SESSION} foto
+              </span>{' '}
+              per sesi layanan (1 sampul + maksimal 14 tambahan).
             </p>
           </div>
           <select
@@ -531,6 +610,9 @@ export function AdminGalleryTab({
           <div className="divide-y divide-[#141413]/12">
             {visiblePhotos.map((item) => {
               const itemAlbum = item.album_images ?? [];
+              const itemTotal = 1 + itemAlbum.length;
+              const itemQuota = getAlbumQuotaSummary(itemTotal);
+              const itemCanAdd = clampNewExtraAlbumFiles(itemAlbum.length, 1, true).remainingSlots > 0;
               return (
                 <div key={item.id} className="p-5 space-y-3">
                   <div className="grid gap-4 sm:grid-cols-12 sm:items-center">
@@ -550,8 +632,8 @@ export function AdminGalleryTab({
                           {item.is_active !== false ? 'Aktif' : 'Disembunyikan'}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="tabular-nums-mono">
-                          Album: {itemAlbum.length} foto tambahan
+                        <span className="tabular-nums-mono font-medium text-[#141413]">
+                          {itemTotal} / {MAX_ALBUM_PHOTOS_PER_SESSION} foto
                         </span>
                       </div>
                       <h3 className="mt-1 font-editorial text-xl text-[#141413]">{item.title}</h3>
@@ -560,19 +642,40 @@ export function AdminGalleryTab({
                           {item.caption}
                         </p>
                       )}
+                      <p
+                        className={`mt-1.5 text-[11px] ${
+                          itemQuota.tone === 'ideal'
+                            ? 'text-[#166534]'
+                            : itemQuota.tone === 'full' || itemQuota.tone === 'over'
+                            ? 'text-[#8C5E3C]'
+                            : 'text-[#5C5A55]'
+                        }`}
+                      >
+                        {itemQuota.statusLabel}
+                      </p>
                     </div>
 
                     <div className="sm:col-span-3 flex flex-wrap sm:flex-col items-stretch gap-2">
-                      <label className="inline-flex items-center justify-center gap-1.5 border border-[#8C5E3C] bg-white px-3 py-1.5 text-xs font-medium text-[#8C5E3C] rounded-[2px] hover:bg-[#EFECE4] cursor-pointer">
+                      <label
+                        className={`inline-flex items-center justify-center gap-1.5 border px-3 py-1.5 text-xs font-medium rounded-[2px] ${
+                          itemCanAdd && addingAlbumId !== item.id
+                            ? 'border-[#8C5E3C] bg-white text-[#8C5E3C] hover:bg-[#EFECE4] cursor-pointer'
+                            : 'border-[#141413]/20 bg-[#EFECE4]/50 text-[#5C5A55]/70 cursor-not-allowed'
+                        }`}
+                      >
                         <Images className="h-3 w-3" aria-hidden="true" />
                         <span>
-                          {addingAlbumId === item.id ? 'Menambah...' : '+ Foto Album'}
+                          {addingAlbumId === item.id
+                            ? 'Menambah...'
+                            : itemCanAdd
+                            ? `+ Foto Album (${itemQuota.remainingSlots})`
+                            : 'Penuh (15)'}
                         </span>
                         <input
                           type="file"
                           multiple
                           accept="image/jpeg,image/png,image/webp,image/avif"
-                          disabled={addingAlbumId === item.id}
+                          disabled={addingAlbumId === item.id || !itemCanAdd}
                           onChange={(e) => handleAppendAlbumPhotosToItem(item, e)}
                           className="sr-only"
                         />
