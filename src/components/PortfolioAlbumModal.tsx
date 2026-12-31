@@ -152,22 +152,22 @@ export function PortfolioAlbumModal({
       onClick={onClose}
     >
       <div
-        className="album-modal-sheet flex max-h-[94vh] w-full max-w-[1120px] flex-col overflow-hidden border border-[#F7F5F0]/18 bg-[#F7F5F0] text-[#141413]"
+        className="album-modal-sheet flex max-h-[94vh] w-full max-w-[1120px] flex-col overflow-hidden border border-[#F5F5F5]/16 bg-[#0D0D0D] text-[#F5F5F5]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Editorial Album Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/12 bg-[#FAF9F6] px-4 py-3.5 sm:px-6 sm:py-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F5F5F5]/12 bg-[#141414] px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#8C5E3C]">
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#C9A982]">
               {item.eyebrow} · {item.category}
             </p>
-            <h2 className="mt-0.5 truncate font-editorial text-2xl sm:text-3xl font-normal leading-tight text-[#141413]">
+            <h2 className="mt-0.5 truncate font-editorial text-2xl sm:text-3xl font-normal leading-tight text-[#F5F5F5]">
               {item.title}
             </h2>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <span className="tabular-nums-mono text-xs font-medium text-[#141413] whitespace-nowrap">
+            <span className="tabular-nums-mono text-xs font-medium text-[#F5F5F5] whitespace-nowrap">
               {formatSlideCounter(activeIndex, totalPhotos)}
             </span>
 
@@ -179,8 +179,8 @@ export function PortfolioAlbumModal({
                 aria-pressed={isAutoPlaying}
                 className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium rounded-[2px] whitespace-nowrap transition-colors cursor-pointer ${
                   isAutoPlaying
-                    ? 'border-[#8C5E3C] bg-[#8C5E3C] text-[#F7F5F0]'
-                    : 'border-[#141413]/22 bg-[#F7F5F0] text-[#141413] hover:bg-[#EFECE4]'
+                    ? 'border-[#C9A982] bg-[#C9A982] text-[#0D0D0D]'
+                    : 'border-[#F5F5F5]/20 bg-[#0D0D0D] text-[#F5F5F5] hover:border-[#C9A982]'
                 }`}
               >
                 {isAutoPlaying ? (
@@ -197,7 +197,7 @@ export function PortfolioAlbumModal({
               type="button"
               onClick={onClose}
               aria-label="Tutup album"
-              className="inline-flex h-9 items-center justify-center gap-1.5 border border-[#141413]/25 bg-[#F7F5F0] px-2.5 text-xs font-medium text-[#141413] rounded-[2px] outline-none transition-colors hover:bg-[#141413] hover:text-[#F7F5F0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C5E3C] cursor-pointer"
+              className="inline-flex h-9 items-center justify-center gap-1.5 border border-[#F5F5F5]/20 bg-[#0D0D0D] px-2.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] outline-none transition-colors hover:bg-[#F5F5F5] hover:text-[#0D0D0D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9A982] cursor-pointer"
             >
               <span className="tabular-nums-mono hidden md:inline text-[10px] tracking-wider uppercase opacity-75">
                 ESC
@@ -281,12 +281,12 @@ export function PortfolioAlbumModal({
         </div>
 
         {/* Contact-Sheet Thumbnail Filmstrip + Caption */}
-        <footer className="border-t border-[#141413]/12 bg-[#FAF9F6] px-4 py-3.5 sm:px-6 sm:py-4 space-y-3">
+        <footer className="border-t border-[#F5F5F5]/12 bg-[#141414] px-4 py-3.5 sm:px-6 sm:py-4 space-y-3">
           {hasMultiple && (
             <div
               role="tablist"
               aria-label="Daftar lembar foto dalam album"
-              className="flex gap-2 overflow-x-auto pb-1.5"
+              className="flex gap-2 overflow-x-auto pb-1.5 dark-scroll"
             >
               {allPhotos.map((src, idx) => {
                 const isActive = idx === activeIndex;
@@ -306,8 +306,8 @@ export function PortfolioAlbumModal({
                     }}
                     className={`group/thumb relative h-14 w-16 sm:h-16 sm:w-20 shrink-0 overflow-hidden border transition-all rounded-[2px] cursor-pointer ${
                       isActive
-                        ? 'border-[#8C5E3C] ring-1 ring-[#8C5E3C] opacity-100'
-                        : 'border-[#141413]/15 opacity-60 hover:opacity-100'
+                        ? 'border-[#C9A982] ring-1 ring-[#C9A982] opacity-100'
+                        : 'border-[#F5F5F5]/12 opacity-55 hover:opacity-100'
                     }`}
                   >
                     <EditorialImage
@@ -319,8 +319,8 @@ export function PortfolioAlbumModal({
                     <span
                       className={`tabular-nums-mono absolute right-1 bottom-0.5 px-1 text-[9px] font-medium ${
                         isActive
-                          ? 'bg-[#8C5E3C] text-[#F7F5F0]'
-                          : 'bg-[#141413]/75 text-[#F7F5F0]'
+                          ? 'bg-[#C9A982] text-[#0D0D0D]'
+                          : 'bg-[#0D0D0D]/80 text-[#F5F5F5]'
                       }`}
                     >
                       {formatSlideNumber(idx)}
@@ -333,17 +333,12 @@ export function PortfolioAlbumModal({
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-xs leading-relaxed text-[#5C5A55]">
-                <span className="tabular-nums-mono font-medium text-[#141413]">
+              <p className="text-xs leading-relaxed text-[#9A9893]">
+                <span className="tabular-nums-mono font-medium text-[#F5F5F5]">
                   Lembar {formatSlideCounter(activeIndex, totalPhotos)}
                 </span>
-                {item.caption ? ` — ${item.caption}` : ''}
+                {item.caption ? ` · ${item.caption}` : ''}
               </p>
-              {hasMultiple && (
-                <p className="mt-0.5 hidden sm:block text-[11px] text-[#5C5A55]/85">
-                  Geser foto kiri/kanan atau gunakan tombol panah keyboard untuk berpindah lembar.
-                </p>
-              )}
             </div>
 
             <button
@@ -352,9 +347,9 @@ export function PortfolioAlbumModal({
                 onClose();
                 onBookService(item.category);
               }}
-              className="bg-[#141413] px-4 py-2 text-xs font-medium text-[#F7F5F0] rounded-[2px] transition-colors hover:bg-[#8C5E3C] whitespace-nowrap cursor-pointer"
+              className="bg-[#F5F5F5] px-4 py-2 text-xs font-medium text-[#0D0D0D] rounded-[2px] transition-colors hover:bg-[#C9A982] whitespace-nowrap cursor-pointer"
             >
-              Booking Layanan {item.category}
+              Booking {item.category}
             </button>
           </div>
         </footer>

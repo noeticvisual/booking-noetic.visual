@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
+import { MotionConfig, AnimatePresence, motion } from 'motion/react';
+import { ExternalLink } from 'lucide-react';
 import { AdminDashboardView } from './components/AdminDashboardView';
 import { AdminLoginView } from './components/AdminLoginView';
 import { BookingSection } from './components/BookingSection';
 import { ClientFooter } from './components/ClientFooter';
 import { ClientNavbar } from './components/ClientNavbar';
 import { EditorialHero } from './components/EditorialHero';
+import { EDITORIAL_EASE } from './components/MotionPrimitives';
 import { PortalView } from './components/PortalView';
 import { PricelistHighlights } from './components/PricelistHighlights';
 import { StudioQuickHub } from './components/StudioQuickHub';
@@ -28,7 +31,6 @@ import {
 import { getMonthRange, getTodayWibDateString, parseIsoDateParts } from './utils/dates';
 import { resolveRouteFromPathname, routeToPathname } from './utils/appRouting';
 import { normalizePortalUrl } from './utils/urlNormalizer';
-import { ExternalLink } from 'lucide-react';
 
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(() =>
@@ -185,17 +187,13 @@ export default function App() {
       setSelectedServiceCategory(serviceCategory);
       if (!pkgId) {
         const firstMatching = packages.find((p) => p.category === serviceCategory);
-        if (firstMatching) {
-          setSelectedPackageId(firstMatching.id);
-        }
+        if (firstMatching) setSelectedPackageId(firstMatching.id);
       }
     }
     if (pkgId) {
       setSelectedPackageId(pkgId);
       const found = packages.find((p) => p.id === pkgId);
-      if (found) {
-        setSelectedServiceCategory(found.category);
-      }
+      if (found) setSelectedServiceCategory(found.category);
     }
     if (route === 'home' && settings.show_calendar_section) {
       document.getElementById('booking-section')?.scrollIntoView({ behavior: 'smooth' });
@@ -204,80 +202,85 @@ export default function App() {
     }
   };
 
-  // Mode Admin Isolation: strictly rendered only on /admin and /admin/login, completely separated from Client routes
+  // Mode Admin Isolation
   if (route === 'admin' || route === 'admin-login') {
     if (!adminSession.checked) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#F7F5F0] text-xs text-[#5C5A55]">
-          Memverifikasi akses studio...
-        </div>
+        <MotionConfig reducedMotion="user">
+          <div className="flex min-h-screen items-center justify-center bg-[#0D0D0D] text-xs text-[#9A9893]">
+            Memverifikasi akses studio...
+          </div>
+        </MotionConfig>
       );
     }
 
     if (!adminSession.authenticated || route === 'admin-login') {
       return (
-        <AdminLoginView
-          vendorName={settings.vendor_name}
-          onSuccess={() => {
-            void getAdminSession().then((res) => {
-              setAdminSession({
-                checked: true,
-                authenticated: res.authenticated,
-                email: res.email ?? '',
+        <MotionConfig reducedMotion="user">
+          <AdminLoginView
+            vendorName={settings.vendor_name}
+            onSuccess={() => {
+              void getAdminSession().then((res) => {
+                setAdminSession({
+                  checked: true,
+                  authenticated: res.authenticated,
+                  email: res.email ?? '',
+                });
+                navigate('admin');
               });
-              navigate('admin');
-            });
-          }}
-        />
+            }}
+          />
+        </MotionConfig>
       );
     }
 
     return (
-      <AdminDashboardView
-        adminEmail={adminSession.email}
-        settings={settings}
-        onSettingsUpdated={(next) => setSettings(next)}
-        onPackagesUpdated={async () => {
-          const active = await getActivePackages();
-          setPackages(active);
-        }}
-        onPortfolioUpdated={async () => {
-          const activePhotos = await getActivePortfolioPhotos();
-          setPortfolioPhotos(activePhotos);
-        }}
-        onCalendarUpdated={loadCalendarMonth}
-        onSignedOut={() => {
-          setAdminSession({ checked: true, authenticated: false, email: '' });
-          navigate('admin-login');
-        }}
-      />
+      <MotionConfig reducedMotion="user">
+        <AdminDashboardView
+          adminEmail={adminSession.email}
+          settings={settings}
+          onSettingsUpdated={(next) => setSettings(next)}
+          onPackagesUpdated={async () => {
+            const active = await getActivePackages();
+            setPackages(active);
+          }}
+          onPortfolioUpdated={async () => {
+            const activePhotos = await getActivePortfolioPhotos();
+            setPortfolioPhotos(activePhotos);
+          }}
+          onCalendarUpdated={loadCalendarMonth}
+          onSignedOut={() => {
+            setAdminSession({ checked: true, authenticated: false, email: '' });
+            navigate('admin-login');
+          }}
+        />
+      </MotionConfig>
     );
   }
 
-  // Optional external booking mode override when configured in Admin
   const renderBookingPage = () => {
     const extNorm = normalizePortalUrl(settings.external_booking_url);
     if (settings.external_booking_mode !== 'native' && extNorm.valid) {
       const canFrame = settings.external_booking_mode === 'embed' && extNorm.canEmbed;
       return (
-        <main className="min-h-[75vh] bg-[#F7F5F0]">
-          <div className="mx-auto max-w-[1200px] px-5 py-12 md:px-8">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141413]/12 pb-6">
+        <main className="min-h-[75vh] bg-[#0D0D0D] text-[#F5F5F5]">
+          <div className="mx-auto max-w-[1240px] px-5 py-12 md:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#F5F5F5]/10 pb-6">
               <div>
-                <p className="text-xs font-medium tracking-[0.14em] uppercase text-[#8C5E3C]">
+                <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C9A982]">
                   Portal Reservasi
                 </p>
-                <h1 className="mt-2 font-editorial text-4xl text-[#141413]">
-                  Ajukan Jadwal Pemotretan
+                <h1 className="mt-2 font-editorial text-4xl text-[#F5F5F5]">
+                  Ajukan Jadwal
                 </h1>
               </div>
               <a
                 href={extNorm.originalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-[#141413] px-5 py-2.5 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C]"
+                className="inline-flex items-center gap-2 bg-[#F5F5F5] px-5 py-2.5 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982]"
               >
-                <span>Buka Formulir di Tab Baru</span>
+                <span>Buka Formulir</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             </div>
@@ -285,22 +288,21 @@ export default function App() {
               <iframe
                 src={extNorm.embedUrl}
                 title="Formulir Booking Eksternal"
-                className="mt-8 h-[75vh] min-h-[560px] w-full border border-[#141413]/15 bg-white"
+                className="mt-8 h-[75vh] min-h-[560px] w-full border border-[#F5F5F5]/12 bg-white rounded-[2px]"
               />
             ) : (
-              <div className="mt-8 border border-[#141413]/15 bg-[#FAF9F6] p-8">
-                <p className="text-sm text-[#5C5A55]">
-                  Lanjutkan pengajuan reservasi jadwal Anda melalui portal booking resmi{' '}
-                  {settings.vendor_name}.
+              <div className="mt-8 border border-[#F5F5F5]/12 bg-[#141414] p-8 rounded-[2px]">
+                <p className="text-xs text-[#9A9893]">
+                  Lanjutkan reservasi melalui portal resmi {settings.vendor_name}.
                 </p>
                 <a
                   href={extNorm.originalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-5 inline-flex items-center gap-2 bg-[#141413] px-5 py-3 text-sm font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C]"
+                  className="mt-5 inline-flex items-center gap-2 bg-[#F5F5F5] px-5 py-3 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982]"
                 >
-                  <span>Lanjut ke Portal Booking</span>
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  <span>Lanjut ke Portal</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               </div>
             )}
@@ -334,96 +336,109 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F5F0] text-[#141413]">
-      <ClientNavbar
-        vendorName={settings.vendor_name}
-        currentRoute={route}
-        onNavigate={(nextRoute, hash) => navigate(nextRoute, hash)}
-      />
-
-      {route === 'home' && (
-        <main className="flex-1">
-          <EditorialHero
-            settings={settings}
-            onPrimaryAction={() => handleSelectPackageAndBook()}
-            onSecondaryAction={() => navigate('pricelist')}
-          />
-
-          {settings.show_quick_hub && (
-            <StudioQuickHub
-              onNavigate={(next) => navigate(next)}
-              onJumpToCalendar={() => {
-                if (settings.show_calendar_section) {
-                  document.getElementById('booking-section')?.scrollIntoView({ behavior: 'smooth' });
-                } else {
-                  navigate('booking');
-                }
-              }}
-            />
-          )}
-
-          {settings.show_pricelist_highlights && (
-            <PricelistHighlights
-              packages={packages}
-              onSelectPackage={(pkgId, category) => handleSelectPackageAndBook(pkgId, category)}
-              onOpenFullPricelist={() => navigate('pricelist')}
-            />
-          )}
-
-          {settings.show_calendar_section && (
-            <BookingSection
-              settings={settings}
-              packages={packages}
-              selectedServiceCategory={selectedServiceCategory}
-              onChangeSelectedServiceCategory={setSelectedServiceCategory}
-              selectedPackageId={selectedPackageId}
-              onChangeSelectedPackageId={setSelectedPackageId}
-              selectedDate={selectedDate}
-              onSelectDate={setSelectedDate}
-              calendarYear={calendarYear}
-              calendarMonth0={calendarMonth0}
-              todayWib={todayWib}
-              calendarEntries={calendarEntries}
-              calendarLoading={calendarLoading}
-              onPrevMonth={handlePrevMonth}
-              onNextMonth={handleNextMonth}
-              onBookingCreated={loadCalendarMonth}
-            />
-          )}
-        </main>
-      )}
-
-      {route === 'portfolio' && (
-        <PortalView
-          kind="portfolio"
-          settings={settings}
-          packages={packages}
-          portfolioPhotos={portfolioPhotos}
-          onBookPackage={handleSelectPackageAndBook}
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-screen flex-col bg-[#0D0D0D] text-[#F5F5F5]">
+        <ClientNavbar
+          vendorName={settings.vendor_name}
+          currentRoute={route}
+          onNavigate={(nextRoute, hash) => navigate(nextRoute, hash)}
         />
-      )}
 
-      {route === 'pricelist' && (
-        <PortalView
-          kind="pricelist"
-          settings={settings}
-          packages={packages}
-          onBookPackage={handleSelectPackageAndBook}
-        />
-      )}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={route}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+            className="flex-1 flex flex-col"
+          >
+            {route === 'home' && (
+              <main className="flex-1">
+                <EditorialHero
+                  settings={settings}
+                  onPrimaryAction={() => handleSelectPackageAndBook()}
+                  onSecondaryAction={() => navigate('pricelist')}
+                />
 
-      {route === 'sorting' && (
-        <PortalView
-          kind="sorting"
-          settings={settings}
-          packages={packages}
-          onBookPackage={handleSelectPackageAndBook}
-        />
-      )}
+                {settings.show_quick_hub && (
+                  <StudioQuickHub
+                    onNavigate={(next) => navigate(next)}
+                    onJumpToCalendar={() => {
+                      if (settings.show_calendar_section) {
+                        document.getElementById('booking-section')?.scrollIntoView({ behavior: 'smooth' });
+                      } else {
+                        navigate('booking');
+                      }
+                    }}
+                  />
+                )}
 
-      {route === 'booking' && renderBookingPage()}
+                {settings.show_pricelist_highlights && (
+                  <PricelistHighlights
+                    packages={packages}
+                    onSelectPackage={(pkgId, category) => handleSelectPackageAndBook(pkgId, category)}
+                    onOpenFullPricelist={() => navigate('pricelist')}
+                  />
+                )}
 
-      <ClientFooter settings={settings} onNavigate={(next) => navigate(next)} />
-    </div>
+                {settings.show_calendar_section && (
+                  <BookingSection
+                    settings={settings}
+                    packages={packages}
+                    selectedServiceCategory={selectedServiceCategory}
+                    onChangeSelectedServiceCategory={setSelectedServiceCategory}
+                    selectedPackageId={selectedPackageId}
+                    onChangeSelectedPackageId={setSelectedPackageId}
+                    selectedDate={selectedDate}
+                    onSelectDate={setSelectedDate}
+                    calendarYear={calendarYear}
+                    calendarMonth0={calendarMonth0}
+                    todayWib={todayWib}
+                    calendarEntries={calendarEntries}
+                    calendarLoading={calendarLoading}
+                    onPrevMonth={handlePrevMonth}
+                    onNextMonth={handleNextMonth}
+                    onBookingCreated={loadCalendarMonth}
+                  />
+                )}
+              </main>
+            )}
+
+            {route === 'portfolio' && (
+              <PortalView
+                kind="portfolio"
+                settings={settings}
+                packages={packages}
+                portfolioPhotos={portfolioPhotos}
+                onBookPackage={handleSelectPackageAndBook}
+              />
+            )}
+
+            {route === 'pricelist' && (
+              <PortalView
+                kind="pricelist"
+                settings={settings}
+                packages={packages}
+                onBookPackage={handleSelectPackageAndBook}
+              />
+            )}
+
+            {route === 'sorting' && (
+              <PortalView
+                kind="sorting"
+                settings={settings}
+                packages={packages}
+                onBookPackage={handleSelectPackageAndBook}
+              />
+            )}
+
+            {route === 'booking' && renderBookingPage()}
+          </motion.div>
+        </AnimatePresence>
+
+        <ClientFooter settings={settings} onNavigate={(next) => navigate(next)} />
+      </div>
+    </MotionConfig>
   );
 }

@@ -4,6 +4,20 @@ export type ExternalBookingMode = 'native' | 'embed' | 'card';
 export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'blocked';
 export type PaymentOption = 'dp_30' | 'dp_50' | 'full';
 export type PaymentStatus = 'unpaid' | 'waiting_verification' | 'dp_paid' | 'paid_in_full';
+export type PaymentMethod = 'Bank Nagari' | 'Cash' | 'QRIS';
+
+export const PAYMENT_METHODS: readonly PaymentMethod[] = [
+  'Bank Nagari',
+  'Cash',
+  'QRIS',
+] as const;
+
+export interface PaymentHistoryEntry {
+  amount_idr: number;
+  method: PaymentMethod | string;
+  note?: string;
+  recorded_at: string;
+}
 
 export const SERVICE_CATEGORIES = [
   'Graduation',
@@ -61,6 +75,8 @@ export interface SiteSettings {
   bank_name: string;
   bank_account_number: string;
   bank_account_holder: string;
+  default_time_slots?: string[];
+  max_bookings_per_date?: number;
   updated_at?: string;
 }
 
@@ -96,14 +112,19 @@ export interface BookingRecord {
   booking_code: string;
   booking_date: string; // YYYY-MM-DD pure date string
   session_time: string;
+  slot_time_key?: string;
   package_id: string | null;
   package_name: string;
   package_price_idr?: number;
   payment_option?: PaymentOption;
   dp_percentage?: number;
   dp_amount_idr?: number;
+  paid_amount_idr?: number;
   remaining_amount_idr?: number;
   payment_status?: PaymentStatus;
+  payment_method?: PaymentMethod | string;
+  payment_history?: PaymentHistoryEntry[];
+  settled_at?: string | null;
   payment_proof_url?: string;
   payment_proof_name?: string;
   payment_sender_name?: string;
@@ -124,6 +145,8 @@ export interface BookingRecord {
 export interface PublicCalendarEntry {
   booking_date: string;
   status: 'pending' | 'confirmed' | 'blocked';
+  session_time?: string;
+  slot_time_key?: string;
 }
 
 export interface BookingSubmissionInput {
@@ -156,6 +179,7 @@ export interface BookingReceipt {
   dp_amount_idr?: number;
   remaining_amount_idr?: number;
   payment_status?: PaymentStatus;
+  payment_method?: PaymentMethod | string;
   payment_proof_url?: string;
   payment_proof_name?: string;
   payment_sender_name?: string;

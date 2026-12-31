@@ -50,7 +50,9 @@ ALTER TABLE public.site_settings
   ADD COLUMN IF NOT EXISTS booking_terms TEXT NOT NULL DEFAULT 'Belum termasuk biaya akomodasi & transportasi luar kota (S&K berlaku). Soft file di Google Drive aktif selama 1 bulan. Studio terbuka menerima referensi visual dari klien.',
   ADD COLUMN IF NOT EXISTS bank_name TEXT NOT NULL DEFAULT 'Bank Nagari',
   ADD COLUMN IF NOT EXISTS bank_account_number TEXT NOT NULL DEFAULT '03030210022066',
-  ADD COLUMN IF NOT EXISTS bank_account_holder TEXT NOT NULL DEFAULT 'Habibullah';
+  ADD COLUMN IF NOT EXISTS bank_account_holder TEXT NOT NULL DEFAULT 'Habibullah',
+  ADD COLUMN IF NOT EXISTS default_time_slots JSONB NOT NULL DEFAULT '["08:00","10:00","13:00","15:00","17:00"]'::jsonb,
+  ADD COLUMN IF NOT EXISTS max_bookings_per_date INT NOT NULL DEFAULT 5;
 
 -- 2. Tabel Daftar Paket Fotografi (Dropdown Booking & Ringkasan Pricelist)
 CREATE TABLE IF NOT EXISTS public.packages (
@@ -143,12 +145,29 @@ ALTER TABLE public.bookings
   ADD COLUMN IF NOT EXISTS payment_proof_url TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS payment_proof_name TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS payment_sender_name TEXT NOT NULL DEFAULT '',
-  ADD COLUMN IF NOT EXISTS payment_uploaded_at TIMESTAMPTZ;
+  ADD COLUMN IF NOT EXISTS payment_uploaded_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT 'Bank Nagari',
+  ADD COLUMN IF NOT EXISTS paid_amount_idr BIGINT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS payment_history JSONB NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS settled_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS slot_time_key TEXT;
 
--- Indeks Unik Parsial: Mencegah Double-Booking secara atomik tanpa menahan tanggal yang sudah dibatalkan
-CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_unique_active_date
-  ON public.bookings (booking_date)
-  WHERE status IN ('pending', 'confirmed', 'blocked');
+-- Isi otomatis slot_time_key untuk data lama tanpa menghapus atau mengubah data booking yang sudah ada
+UPDATE public.bookings
+SET slot_time_key = CASE
+  WHEN lower(coalesce(session_time, '')) LIKE '%full day%' OR lower(coalesce(session_time, '')) LIKE '%seharian%' THEN 'FULL_DAY'
+  WHEN session_time ~ '\d{1,2}[:.]\d{2}' THEN
+    lpad(substring(session_time from '(\d{1,2})[:.]\d{2}'), 2, '0') || ':' || substring(session_time from '\d{1,2}[:.](\d{2})')
+  ELSE '09:00'
+END
+WHERE slot_time_key IS NULL;
+
+-- Hapus indeks unik lama (1 tanggal = 1 klien) & ganti ke indeks per (tanggal, slot jam) agar multi-booking berjalan aman
+DROP INDEX IF EXISTS public.idx_bookings_unique_active_date;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_unique_active_date_slot
+  ON public.bookings (booking_date, slot_time_key)
+  WHERE status IN ('pending', 'confirmed', 'blocked') AND slot_time_key IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_bookings_date_status
   ON public.bookings (booking_date, status);
@@ -211,20 +230,20 @@ CREATE POLICY "Admin full access bookings"
   USING ((((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'))
   WITH CHECK ((((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
 
--- 6. RPC Aman untuk Kalender Publik (Hanya mengembalikan tanggal & status, TANPA data pribadi klien)
+-- 6. RPC Aman untuk Kalender Publik (Mengembalikan tanggal, status, & slot jam, TANPA data pribadi klien)
 DROP FUNCTION IF EXISTS public.get_public_calendar(DATE, DATE);
 CREATE OR REPLACE FUNCTION public.get_public_calendar(p_start DATE, p_end DATE)
-RETURNS TABLE (booking_date DATE, status TEXT)
+RETURNS TABLE (booking_date DATE, status TEXT, session_time TEXT, slot_time_key TEXT)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT b.booking_date, b.status
+  SELECT b.booking_date, b.status, b.session_time, COALESCE(b.slot_time_key, b.session_time) AS slot_time_key
   FROM public.bookings b
   WHERE b.booking_date BETWEEN p_start AND p_end
     AND b.status IN ('pending', 'confirmed', 'blocked')
-  ORDER BY b.booking_date ASC;
+  ORDER BY b.booking_date ASC, b.session_time ASC;
 $$;
 
 REVOKE ALL ON FUNCTION public.get_public_calendar(DATE, DATE) FROM PUBLIC;
@@ -276,6 +295,8 @@ DECLARE
   v_remaining_amount BIGINT := 0;
   v_payment_status TEXT := 'unpaid';
   v_status TEXT := 'pending';
+  v_slot_key TEXT;
+  v_full_blocked BOOLEAN := false;
 BEGIN
   IF p_booking_date IS NULL OR p_booking_date < v_today_wib THEN
     RAISE EXCEPTION 'INVALID_OR_PAST_DATE';
@@ -285,6 +306,24 @@ BEGIN
      OR trim(coalesce(p_client_whatsapp, '')) = ''
      OR trim(coalesce(p_event_location, '')) = '' THEN
     RAISE EXCEPTION 'MISSING_REQUIRED_FIELDS';
+  END IF;
+
+  v_slot_key := CASE
+    WHEN lower(coalesce(p_session_time, '')) LIKE '%full day%' OR lower(coalesce(p_session_time, '')) LIKE '%seharian%' THEN 'FULL_DAY'
+    WHEN coalesce(p_session_time, '') ~ '\d{1,2}[:.]\d{2}' THEN
+      lpad(substring(p_session_time from '(\d{1,2})[:.]\d{2}'), 2, '0') || ':' || substring(p_session_time from '\d{1,2}[:.](\d{2})')
+    ELSE '09:00'
+  END;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.bookings b
+    WHERE b.booking_date = p_booking_date
+      AND b.status IN ('pending', 'confirmed', 'blocked')
+      AND COALESCE(b.slot_time_key, '') = 'FULL_DAY'
+  ) INTO v_full_blocked;
+
+  IF v_full_blocked THEN
+    RAISE EXCEPTION 'DATE_ALREADY_BOOKED' USING ERRCODE = '23505';
   END IF;
 
   IF p_package_id IS NOT NULL THEN
@@ -332,7 +371,7 @@ BEGIN
   v_code := 'NV-' || to_char(p_booking_date, 'YYMMDD') || '-' || upper(substring(replace(pg_catalog.gen_random_uuid()::text, '-', '') from 1 for 4));
 
   INSERT INTO public.bookings (
-    booking_code, booking_date, session_time, package_id, package_name,
+    booking_code, booking_date, session_time, slot_time_key, package_id, package_name,
     package_price_idr, payment_option, dp_percentage, dp_amount_idr, remaining_amount_idr, payment_status,
     client_name, partner_or_brand, client_whatsapp, client_email,
     client_instagram, event_location, notes, status
@@ -341,6 +380,7 @@ BEGIN
     v_code,
     p_booking_date,
     COALESCE(NULLIF(trim(p_session_time), ''), '09:00 WIB'),
+    v_slot_key,
     p_package_id,
     v_pkg_name,
     GREATEST(0, v_pkg_price),
@@ -372,7 +412,7 @@ BEGIN
     v_payment_status;
 EXCEPTION
   WHEN unique_violation THEN
-    RAISE EXCEPTION 'DATE_ALREADY_BOOKED' USING ERRCODE = '23505';
+    RAISE EXCEPTION 'SLOT_ALREADY_BOOKED' USING ERRCODE = '23505';
 END;
 $$;
 

@@ -14,33 +14,28 @@ export function ClientFooter({ settings, onNavigate }: ClientFooterProps) {
     settings.tiktok_url && isSafeHttpUrl(settings.tiktok_url) ? settings.tiktok_url : null;
 
   return (
-    <footer className="border-t border-[#141413]/15 bg-[#EFECE4]/60 text-[#141413]">
-      <div className="mx-auto max-w-[1200px] px-5 py-12 md:px-8">
-        <div className="grid gap-8 md:grid-cols-12">
+    <footer className="border-t border-[#F5F5F5]/10 bg-[#0D0D0D] text-[#F5F5F5]">
+      <div className="mx-auto max-w-[1240px] px-5 py-12 md:px-8">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           <div className="md:col-span-5">
-            <p className="font-editorial text-2xl font-medium">{settings.vendor_name}</p>
-            <p className="mt-2 max-w-sm text-xs leading-relaxed text-[#5C5A55]">
-              {settings.studio_note}
+            <p className="font-editorial text-2xl font-medium text-[#F5F5F5]">
+              {settings.vendor_name}
+            </p>
+            <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#C9A982]">
+              storynv · nv.grads
             </p>
           </div>
 
           <div className="md:col-span-3">
-            <p className="text-xs font-medium uppercase tracking-wider text-[#5C5A55]">Navigasi</p>
-            <ul className="mt-3 space-y-2 text-xs text-[#141413]">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('home')}
-                  className="hover:text-[#8C5E3C] cursor-pointer"
-                >
-                  Beranda
-                </button>
-              </li>
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#9A9893]">
+              Menu
+            </p>
+            <ul className="mt-3 space-y-2 text-xs text-[#F5F5F5]/85">
               <li>
                 <button
                   type="button"
                   onClick={() => onNavigate('portfolio')}
-                  className="hover:text-[#8C5E3C] cursor-pointer"
+                  className="hover:text-[#C9A982] transition-colors cursor-pointer"
                 >
                   Portofolio
                 </button>
@@ -49,25 +44,25 @@ export function ClientFooter({ settings, onNavigate }: ClientFooterProps) {
                 <button
                   type="button"
                   onClick={() => onNavigate('pricelist')}
-                  className="hover:text-[#8C5E3C] cursor-pointer"
+                  className="hover:text-[#C9A982] transition-colors cursor-pointer"
                 >
-                  Pricelist
+                  Pricelist Canva
                 </button>
               </li>
               <li>
                 <button
                   type="button"
                   onClick={() => onNavigate('booking')}
-                  className="hover:text-[#8C5E3C] cursor-pointer"
+                  className="hover:text-[#C9A982] transition-colors cursor-pointer"
                 >
-                  Cek Tanggal &amp; Booking
+                  Cek Jadwal &amp; Booking
                 </button>
               </li>
               <li>
                 <button
                   type="button"
                   onClick={() => onNavigate('sorting')}
-                  className="hover:text-[#8C5E3C] cursor-pointer"
+                  className="hover:text-[#C9A982] transition-colors cursor-pointer"
                 >
                   Sortir Foto
                 </button>
@@ -76,25 +71,28 @@ export function ClientFooter({ settings, onNavigate }: ClientFooterProps) {
           </div>
 
           <div className="md:col-span-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-[#5C5A55]">
-              Kontak Studio
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#9A9893]">
+              Kontak
             </p>
-            <ul className="mt-3 space-y-2 text-xs text-[#141413]">
+            <ul className="mt-3 space-y-2 text-xs text-[#F5F5F5]/85">
               {waNumber && (
                 <li>
                   <a
                     href={`https://wa.me/${waNumber}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-[#8C5E3C]"
+                    className="hover:text-[#C9A982] transition-colors"
                   >
-                    WhatsApp Studio (+{waNumber})
+                    WhatsApp (+{waNumber})
                   </a>
                 </li>
               )}
               {settings.admin_email && (
                 <li>
-                  <a href={`mailto:${settings.admin_email}`} className="hover:text-[#8C5E3C]">
+                  <a
+                    href={`mailto:${settings.admin_email}`}
+                    className="hover:text-[#C9A982] transition-colors"
+                  >
                     {settings.admin_email}
                   </a>
                 </li>
@@ -105,9 +103,9 @@ export function ClientFooter({ settings, onNavigate }: ClientFooterProps) {
                     href={safeInstagram}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-[#8C5E3C]"
+                    className="hover:text-[#C9A982] transition-colors"
                   >
-                    Instagram (@noetic.visual)
+                    Instagram @noetic.visual
                   </a>
                 </li>
               )}
@@ -117,9 +115,9 @@ export function ClientFooter({ settings, onNavigate }: ClientFooterProps) {
                     href={safeTiktok}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-[#8C5E3C]"
+                    className="hover:text-[#C9A982] transition-colors"
                   >
-                    TikTok (@noetic.visual)
+                    TikTok @noetic.visual
                   </a>
                 </li>
               )}
@@ -127,8 +125,8 @@ export function ClientFooter({ settings, onNavigate }: ClientFooterProps) {
           </div>
         </div>
 
-        <div className="mt-10 border-t border-[#141413]/12 pt-6 text-xs text-[#5C5A55]">
-          © {new Date().getFullYear()} {settings.vendor_name}. Seluruh hak cipta dilindungi.
+        <div className="mt-10 border-t border-[#F5F5F5]/10 pt-5 text-[11px] text-[#9A9893]">
+          © {new Date().getFullYear()} {settings.vendor_name}
         </div>
       </div>
     </footer>

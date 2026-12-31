@@ -37,23 +37,23 @@ export function PortfolioAlbumCard({
 
   if (featured) {
     return (
-      <article className="group/folio relative grid min-w-0 gap-8 border border-[#141413]/15 bg-[#FAF9F6] p-5 sm:p-8 lg:grid-cols-12 lg:items-center lg:gap-10">
+      <article className="group/folio relative grid grid-cols-1 min-w-0 gap-8 border border-[#F5F5F5]/12 bg-[#141414] p-5 sm:p-8 lg:grid-cols-12 lg:items-center lg:gap-10 rounded-[2px]">
         {/* Stacked editorial folio frame */}
         <div className="relative min-w-0 lg:col-span-7 pb-3 pr-3 sm:pb-4 sm:pr-4">
           {hasSlides && (
             <>
               <div
                 aria-hidden="true"
-                className="album-sheet-back pointer-events-none absolute top-3 left-3 right-0 bottom-0 border border-[#141413]/14 bg-[#E6E1D6] group-hover/folio:translate-x-1 group-hover/folio:translate-y-1"
+                className="album-sheet-back pointer-events-none absolute top-3 left-3 right-0 bottom-0 border border-[#F5F5F5]/10 bg-[#1B1B1B] group-hover/folio:translate-x-1 group-hover/folio:translate-y-1"
               />
               <div
                 aria-hidden="true"
-                className="album-sheet-back pointer-events-none absolute top-1.5 left-1.5 right-1.5 bottom-1.5 border border-[#141413]/14 bg-[#EFECE4] group-hover/folio:translate-x-0.5 group-hover/folio:translate-y-0.5"
+                className="album-sheet-back pointer-events-none absolute top-1.5 left-1.5 right-1.5 bottom-1.5 border border-[#F5F5F5]/12 bg-[#222222] group-hover/folio:translate-x-0.5 group-hover/folio:translate-y-0.5"
               />
             </>
           )}
 
-          <div className="relative overflow-hidden border border-[#141413]/18 bg-[#EFECE4]">
+          <div className="relative overflow-hidden border border-[#F5F5F5]/14 bg-[#0D0D0D]">
             <div
               role="button"
               tabIndex={0}
@@ -65,7 +65,7 @@ export function PortfolioAlbumCard({
                 }
               }}
               aria-label={`Buka slide album ${item.title}`}
-              className="relative aspect-[4/3] sm:aspect-[16/11] w-full overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C5E3C]"
+              className="relative aspect-[4/3] sm:aspect-[16/11] w-full overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9A982]"
             >
               <div
                 className="album-track flex h-full w-full"
@@ -85,21 +85,21 @@ export function PortfolioAlbumCard({
             </div>
 
             {/* Slide hairline progress bar */}
-            <div className="h-[2px] w-full bg-[#141413]/12">
+            <div className="h-[2px] w-full bg-[#F5F5F5]/10">
               <div
-                className="album-progress-fill h-full w-full bg-[#8C5E3C]"
+                className="album-progress-fill h-full w-full bg-[#C9A982]"
                 style={{ transform: `scaleX(${progressRatio})` }}
               />
             </div>
 
             {hasSlides && (
-              <div className="flex items-center justify-between gap-3 border-t border-[#141413]/10 bg-[#FAF9F6] px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-3 border-t border-[#F5F5F5]/10 bg-[#141414] px-3.5 py-2.5">
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => stepSlide(-1)}
                     aria-label={`Slide sebelumnya untuk ${item.title}`}
-                    className="flex h-7 w-7 items-center justify-center border border-[#141413]/20 bg-[#F7F5F0] text-[#141413] rounded-[2px] transition-colors hover:border-[#141413] hover:bg-[#EFECE4] cursor-pointer"
+                    className="flex h-7 w-7 items-center justify-center border border-[#F5F5F5]/18 bg-[#0D0D0D] text-[#F5F5F5] rounded-[2px] transition-colors hover:border-[#C9A982] cursor-pointer"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -107,20 +107,20 @@ export function PortfolioAlbumCard({
                     type="button"
                     onClick={() => stepSlide(1)}
                     aria-label={`Slide berikutnya untuk ${item.title}`}
-                    className="flex h-7 w-7 items-center justify-center border border-[#141413]/20 bg-[#F7F5F0] text-[#141413] rounded-[2px] transition-colors hover:border-[#141413] hover:bg-[#EFECE4] cursor-pointer"
+                    className="flex h-7 w-7 items-center justify-center border border-[#F5F5F5]/18 bg-[#0D0D0D] text-[#F5F5F5] rounded-[2px] transition-colors hover:border-[#C9A982] cursor-pointer"
                   >
                     <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
 
-                <span className="tabular-nums-mono text-[11px] font-medium text-[#141413]">
+                <span className="tabular-nums-mono text-[11px] font-medium text-[#F5F5F5]">
                   {formatSlideCounter(safeIdx, totalPhotos)}
                 </span>
 
                 <button
                   type="button"
                   onClick={() => onOpenAlbum(item, safeIdx)}
-                  className="text-[11px] font-medium text-[#8C5E3C] underline underline-offset-4 hover:text-[#141413] whitespace-nowrap cursor-pointer"
+                  className="text-[11px] font-medium text-[#C9A982] underline underline-offset-4 hover:text-[#F5F5F5] whitespace-nowrap cursor-pointer"
                 >
                   Tampilan Penuh
                 </button>
@@ -132,32 +132,32 @@ export function PortfolioAlbumCard({
         {/* Editorial metadata column */}
         <div className="flex min-w-0 flex-col justify-between gap-6 lg:col-span-5">
           <div>
-            <p className="text-[11px] font-medium tracking-[0.14em] uppercase text-[#8C5E3C]">
+            <p className="font-mono text-[10px] font-medium tracking-[0.18em] uppercase text-[#C9A982]">
               Album Pilihan · {item.eyebrow} · {item.category}
             </p>
-            <h3 className="mt-3 font-editorial text-3xl sm:text-4xl font-normal leading-[1.08] text-[#141413]">
+            <h3 className="mt-3 font-editorial text-3xl sm:text-4xl font-normal leading-[1.08] text-[#F5F5F5]">
               {item.title}
             </h3>
             {item.caption && (
-              <p className="mt-4 text-sm leading-relaxed text-[#5C5A55] max-w-prose">
+              <p className="mt-4 text-sm leading-relaxed text-[#9A9893] max-w-prose">
                 {item.caption}
               </p>
             )}
 
-            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-b border-[#141413]/12 py-4 text-xs">
+            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-b border-[#F5F5F5]/10 py-4 text-xs">
               <div>
-                <dt className="text-[10px] uppercase tracking-[0.12em] text-[#5C5A55]">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#9A9893]">
                   Lembar Tersimpan
                 </dt>
-                <dd className="tabular-nums-mono mt-1 text-sm font-medium text-[#141413]">
+                <dd className="tabular-nums-mono mt-1 text-sm font-medium text-[#F5F5F5]">
                   {totalPhotos} / {MAX_ALBUM_PHOTOS_PER_SESSION} Foto
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] uppercase tracking-[0.12em] text-[#5C5A55]">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#9A9893]">
                   Kategori Sesi
                 </dt>
-                <dd className="mt-1 text-sm font-medium text-[#141413]">{item.category}</dd>
+                <dd className="mt-1 text-sm font-medium text-[#F5F5F5]">{item.category}</dd>
               </div>
             </dl>
           </div>
@@ -166,7 +166,7 @@ export function PortfolioAlbumCard({
             <button
               type="button"
               onClick={() => onOpenAlbum(item, safeIdx)}
-              className="inline-flex items-center gap-2 bg-[#141413] px-5 py-2.5 text-xs font-medium text-[#F7F5F0] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#8C5E3C] cursor-pointer"
+              className="inline-flex items-center gap-2 bg-[#F5F5F5] px-5 py-2.5 text-xs font-medium text-[#0D0D0D] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#C9A982] cursor-pointer"
             >
               <Images className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{hasSlides ? `Buka Slide Album (${totalPhotos})` : 'Lihat Foto Penuh'}</span>
@@ -174,10 +174,10 @@ export function PortfolioAlbumCard({
             <button
               type="button"
               onClick={() => onBookService(item.category)}
-              className="inline-flex items-center gap-1.5 border border-[#141413]/25 px-4 py-2.5 text-xs font-medium text-[#141413] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#EFECE4] cursor-pointer"
+              className="inline-flex items-center gap-1.5 border border-[#F5F5F5]/20 px-4 py-2.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] whitespace-nowrap transition-colors hover:border-[#C9A982] cursor-pointer"
             >
               <span>Booking Layanan</span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[#8C5E3C]" aria-hidden="true" />
+              <ArrowUpRight className="h-3.5 w-3.5 text-[#C9A982]" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -194,16 +194,16 @@ export function PortfolioAlbumCard({
             <>
               <div
                 aria-hidden="true"
-                className="album-sheet-back pointer-events-none absolute top-2.5 left-2.5 right-0 bottom-0 border border-[#141413]/14 bg-[#E5E0D5] group-hover/folio:translate-x-1 group-hover/folio:translate-y-1"
+                className="album-sheet-back pointer-events-none absolute top-2.5 left-2.5 right-0 bottom-0 border border-[#F5F5F5]/10 bg-[#1B1B1B] group-hover/folio:translate-x-1 group-hover/folio:translate-y-1"
               />
               <div
                 aria-hidden="true"
-                className="album-sheet-back pointer-events-none absolute top-1 left-1 right-1.5 bottom-1.5 border border-[#141413]/12 bg-[#EFECE4] group-hover/folio:translate-x-0.5 group-hover/folio:translate-y-0.5"
+                className="album-sheet-back pointer-events-none absolute top-1 left-1 right-1.5 bottom-1.5 border border-[#F5F5F5]/12 bg-[#222222] group-hover/folio:translate-x-0.5 group-hover/folio:translate-y-0.5"
               />
             </>
           )}
 
-          <div className="relative overflow-hidden border border-[#141413]/18 bg-[#EFECE4]">
+          <div className="relative overflow-hidden border border-[#F5F5F5]/14 bg-[#0D0D0D]">
             <div
               role="button"
               tabIndex={0}
@@ -215,7 +215,7 @@ export function PortfolioAlbumCard({
                 }
               }}
               aria-label={`Buka album ${item.title}`}
-              className="relative aspect-[4/5] w-full overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C5E3C]"
+              className="relative aspect-[4/5] w-full overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9A982]"
             >
               <div
                 className="album-track flex h-full w-full"
@@ -235,15 +235,15 @@ export function PortfolioAlbumCard({
             </div>
 
             {/* Thin slide progress hairline */}
-            <div className="h-[2px] w-full bg-[#141413]/10">
+            <div className="h-[2px] w-full bg-[#F5F5F5]/10">
               <div
-                className="album-progress-fill h-full w-full bg-[#8C5E3C]"
+                className="album-progress-fill h-full w-full bg-[#C9A982]"
                 style={{ transform: `scaleX(${progressRatio})` }}
               />
             </div>
 
             {/* Consistent footer bar so every card aligns vertically across the shelf */}
-            <div className="flex min-h-[41px] items-center justify-between border-t border-[#141413]/10 bg-[#FAF9F6] px-3 py-2">
+            <div className="flex min-h-[41px] items-center justify-between border-t border-[#F5F5F5]/10 bg-[#141414] px-3 py-2">
               {hasSlides ? (
                 <>
                   <div className="flex items-center gap-1">
@@ -251,7 +251,7 @@ export function PortfolioAlbumCard({
                       type="button"
                       onClick={() => stepSlide(-1)}
                       aria-label={`Foto sebelumnya dari ${item.title}`}
-                      className="flex h-6 w-6 items-center justify-center border border-[#141413]/20 text-[#141413] rounded-[2px] transition-colors hover:border-[#141413] hover:bg-[#EFECE4] cursor-pointer"
+                      className="flex h-6 w-6 items-center justify-center border border-[#F5F5F5]/18 bg-[#0D0D0D] text-[#F5F5F5] rounded-[2px] transition-colors hover:border-[#C9A982] cursor-pointer"
                     >
                       <ChevronLeft className="h-3 w-3" aria-hidden="true" />
                     </button>
@@ -259,27 +259,27 @@ export function PortfolioAlbumCard({
                       type="button"
                       onClick={() => stepSlide(1)}
                       aria-label={`Foto berikutnya dari ${item.title}`}
-                      className="flex h-6 w-6 items-center justify-center border border-[#141413]/20 text-[#141413] rounded-[2px] transition-colors hover:border-[#141413] hover:bg-[#EFECE4] cursor-pointer"
+                      className="flex h-6 w-6 items-center justify-center border border-[#F5F5F5]/18 bg-[#0D0D0D] text-[#F5F5F5] rounded-[2px] transition-colors hover:border-[#C9A982] cursor-pointer"
                     >
                       <ChevronRight className="h-3 w-3" aria-hidden="true" />
                     </button>
                   </div>
 
-                  <span className="tabular-nums-mono text-[11px] font-medium text-[#141413]">
+                  <span className="tabular-nums-mono text-[11px] font-medium text-[#F5F5F5]">
                     {formatSlideCounter(safeIdx, totalPhotos)}
                   </span>
 
-                  <span className="text-[10px] tracking-[0.1em] uppercase text-[#5C5A55]">
-                    Slide Album
+                  <span className="font-mono text-[9px] tracking-[0.12em] uppercase text-[#9A9893]">
+                    Album
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="tabular-nums-mono text-[11px] font-medium text-[#5C5A55]">
+                  <span className="tabular-nums-mono text-[11px] font-medium text-[#9A9893]">
                     01 / 01
                   </span>
-                  <span className="text-[10px] tracking-[0.1em] uppercase text-[#5C5A55]">
-                    Foto Tunggal
+                  <span className="font-mono text-[9px] tracking-[0.12em] uppercase text-[#9A9893]">
+                    Foto
                   </span>
                 </>
               )}
@@ -289,47 +289,47 @@ export function PortfolioAlbumCard({
 
         {/* Unboxed editorial caption below frame */}
         <div className="mt-4 pr-2.5">
-          <div className="flex items-baseline justify-between gap-3 text-[11px] text-[#5C5A55]">
-            <span className="min-w-0 truncate font-medium tracking-[0.12em] uppercase text-[#8C5E3C]">
+          <div className="flex items-baseline justify-between gap-3 text-[11px] text-[#9A9893]">
+            <span className="min-w-0 truncate font-mono text-[10px] tracking-[0.14em] uppercase text-[#C9A982]">
               {item.eyebrow} · {item.category}
             </span>
-            <span className="tabular-nums-mono shrink-0 whitespace-nowrap">
-              {totalPhotos} / {MAX_ALBUM_PHOTOS_PER_SESSION} Foto
+            <span className="tabular-nums-mono shrink-0 whitespace-nowrap text-[10px]">
+              {totalPhotos}/{MAX_ALBUM_PHOTOS_PER_SESSION}
             </span>
           </div>
 
-          <h3 className="mt-1.5 font-editorial text-2xl font-normal leading-snug text-[#141413]">
+          <h3 className="mt-1.5 font-editorial text-2xl font-normal leading-snug text-[#F5F5F5]">
             <button
               type="button"
               onClick={() => onOpenAlbum(item, safeIdx)}
-              className="text-left transition-colors hover:text-[#8C5E3C] cursor-pointer"
+              className="text-left transition-colors hover:text-[#C9A982] cursor-pointer"
             >
               {item.title}
             </button>
           </h3>
 
           {item.caption && (
-            <p className="mt-1.5 text-xs leading-relaxed text-[#5C5A55] line-clamp-2">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#9A9893] line-clamp-2">
               {item.caption}
             </p>
           )}
         </div>
       </div>
 
-      <div className="mt-4 mr-2.5 flex items-center justify-between gap-3 border-t border-[#141413]/12 pt-3">
+      <div className="mt-4 mr-2.5 flex items-center justify-between gap-3 border-t border-[#F5F5F5]/10 pt-3">
         <button
           type="button"
           onClick={() => onOpenAlbum(item, safeIdx)}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#141413] transition-colors hover:text-[#8C5E3C] cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F5F5F5] transition-colors hover:text-[#C9A982] cursor-pointer"
         >
-          <Images className="h-3.5 w-3.5 text-[#8C5E3C]" aria-hidden="true" />
-          <span>{hasSlides ? `Buka Album (${totalPhotos})` : 'Perbesar Foto'}</span>
+          <Images className="h-3.5 w-3.5 text-[#C9A982]" aria-hidden="true" />
+          <span>{hasSlides ? `Buka Album (${totalPhotos})` : 'Perbesar'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => onBookService(item.category)}
-          className="text-xs font-medium text-[#5C5A55] underline decoration-[#8C5E3C] underline-offset-4 transition-colors hover:text-[#141413] cursor-pointer"
+          className="text-xs font-medium text-[#9A9893] underline decoration-[#C9A982]/60 underline-offset-4 transition-colors hover:text-[#F5F5F5] cursor-pointer"
         >
           Booking →
         </button>

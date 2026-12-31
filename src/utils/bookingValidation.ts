@@ -1,6 +1,7 @@
-import type { BookingReceipt, BookingSubmissionInput } from '../types/studio';
+import type { BookingReceipt, BookingSubmissionInput, PublicCalendarEntry } from '../types/studio';
 import { formatIdrCurrency, formatIndonesianDate, parseIsoDateParts } from './dates';
 import { getPaymentOptionLabel } from './paymentSchedule';
+import { isSlotConflicting } from './slotUtils';
 
 export type BookingFieldErrors = Partial<
   Record<
@@ -27,7 +28,8 @@ export function sanitizeWhatsAppNumber(raw: string): string {
 export function validateBookingInput(
   input: BookingSubmissionInput,
   todayWib: string,
-  unavailableDates: Set<string>
+  unavailableDates: Set<string>,
+  calendarEntries?: PublicCalendarEntry[]
 ): BookingFieldErrors {
   const errors: BookingFieldErrors = {};
 
@@ -41,7 +43,13 @@ export function validateBookingInput(
   }
 
   if (!input.session_time.trim()) {
-    errors.session_time = 'Masukkan jam mulai sesi foto.';
+    errors.session_time = 'Pilih jam mulai sesi foto.';
+  } else if (
+    !errors.booking_date &&
+    calendarEntries &&
+    isSlotConflicting(input.booking_date, input.session_time, calendarEntries)
+  ) {
+    errors.session_time = 'Slot jam ini sudah terisi atau diblokir. Silakan pilih jam lain.';
   }
 
   if (input.client_name.trim().length < 2) {

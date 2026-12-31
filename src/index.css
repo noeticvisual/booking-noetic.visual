@@ -4,24 +4,44 @@
   --font-serif: "Cormorant Garamond", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-paper: #F7F5F0;
-  --color-paper-alt: #EFECE4;
-  --color-ink: #141413;
-  --color-ink-muted: #5C5A55;
-  --color-bronze: #8C5E3C;
-  --color-bronze-hover: #734B2E;
+  --color-obsidian: #0D0D0D;
+  --color-surface: #141414;
+  --color-surface-raised: #1B1B1B;
+  --color-ink: #F5F5F5;
+  --color-ink-muted: #9A9893;
+  --color-accent: #C9A982;
+  --color-accent-hover: #DFC39F;
+  --color-paper: #0D0D0D;
+  --color-paper-alt: #141414;
+  --color-bronze: #C9A982;
+  --color-bronze-hover: #DFC39F;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #F7F5F0;
-    color: #141413;
+    background-color: #0D0D0D;
+    color: #F5F5F5;
     scroll-behavior: smooth;
+    color-scheme: dark;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: #0D0D0D;
+    color: #F5F5F5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
   }
 
   h1, h2, h3, .font-editorial {
     font-family: var(--font-serif);
+  }
+
+  ::selection {
+    background-color: #C9A982;
+    color: #0D0D0D;
   }
 }
 
@@ -34,6 +54,26 @@
   text-wrap: balance;
 }
 
+/* Subtle custom scrollbars for dark editorial tables & filmstrips */
+.dark-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.dark-scroll::-webkit-scrollbar-track {
+  background: #111111;
+}
+
+.dark-scroll::-webkit-scrollbar-thumb {
+  background: rgba(245, 245, 245, 0.18);
+  border-radius: 2px;
+}
+
+.dark-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(201, 169, 130, 0.55);
+}
+
+/* Compositor-only album slide animations */
 .album-track {
   transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
@@ -80,6 +120,13 @@
   transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Native date/time inputs aligned to dark theme */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.88);
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .album-track,
   .album-progress-fill,
@@ -92,4 +139,3 @@
     animation: none !important;
   }
 }
-

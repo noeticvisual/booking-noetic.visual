@@ -25,6 +25,12 @@ import {
   resolvePaymentOptionForDate,
 } from '../utils/paymentSchedule';
 import {
+  FULL_DAY_SLOT_KEY,
+  formatSlotLabel,
+  isSlotConflicting,
+  normalizeSlotTimeKey,
+} from '../utils/slotUtils';
+import {
   buildGoogleSheetPayloadFromRecord,
   resolveGoogleSheetWebhookUrl,
   syncBookingToGoogleSheet,
@@ -709,7 +715,17 @@ export async function getPublicCalendar(
       p_end: endDate,
     });
     if (error) throw error;
-    return (data ?? []) as PublicCalendarEntry[];
+    return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+      booking_date: String(row.booking_date ?? ''),
+      status: (row.status as 'pending' | 'confirmed' | 'blocked') ?? 'pending',
+      session_time: typeof row.session_time === 'string' ? row.session_time : undefined,
+      slot_time_key:
+        typeof row.slot_time_key === 'string'
+          ? row.slot_time_key
+          : typeof row.session_time === 'string'
+          ? normalizeSlotTimeKey(row.session_time)
+          : undefined,
+    }));
   }
 
   const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
@@ -723,8 +739,14 @@ export async function getPublicCalendar(
     .map((b) => ({
       booking_date: b.booking_date,
       status: b.status as 'pending' | 'confirmed' | 'blocked',
+      session_time: b.session_time,
+      slot_time_key: b.slot_time_key ?? normalizeSlotTimeKey(b.session_time),
     }))
-    .sort((a, b) => a.booking_date.localeCompare(b.booking_date));
+    .sort(
+      (a, b) =>
+        a.booking_date.localeCompare(b.booking_date) ||
+        (a.slot_time_key ?? '').localeCompare(b.slot_time_key ?? '')
+    );
 }
 
 export async function submitBooking(
@@ -767,6 +789,9 @@ export async function submitBooking(
     }
 
     if (error) {
+      if (error.message.includes('SLOT_ALREADY_BOOKED')) {
+        throw new Error('SLOT_ALREADY_BOOKED');
+      }
       if (error.code === '23505' || error.message.includes('DATE_ALREADY_BOOKED')) {
         throw new Error('DATE_ALREADY_BOOKED');
       }
@@ -832,11 +857,21 @@ export async function submitBooking(
   }
 
   const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
-  const conflict = all.find(
-    (b) => b.booking_date === input.booking_date && ACTIVE_CALENDAR_STATUSES.has(b.status)
-  );
-  if (conflict) {
-    throw new Error('DATE_ALREADY_BOOKED');
+  const slotKey = normalizeSlotTimeKey(input.session_time);
+  const activeEntries = all
+    .filter((b) => b.booking_date === input.booking_date && ACTIVE_CALENDAR_STATUSES.has(b.status))
+    .map((b) => ({
+      booking_date: b.booking_date,
+      status: b.status as 'pending' | 'confirmed' | 'blocked',
+      session_time: b.session_time,
+      slot_time_key: b.slot_time_key ?? normalizeSlotTimeKey(b.session_time),
+    }));
+  if (isSlotConflicting(input.booking_date, slotKey, activeEntries)) {
+    throw new Error(
+      activeEntries.some((e) => e.slot_time_key === FULL_DAY_SLOT_KEY)
+        ? 'DATE_ALREADY_BOOKED'
+        : 'SLOT_ALREADY_BOOKED'
+    );
   }
 
   const packages = readJsonStorage<PhotographyPackage[]>(STORAGE_KEYS.packages, () => [
@@ -858,13 +893,18 @@ export async function submitBooking(
     id: generateUuid(),
     booking_code: code,
     booking_date: input.booking_date,
-    session_time: input.session_time || 'Full Day (Fleksibel)',
+    session_time: input.session_time || formatSlotLabel(slotKey),
+    slot_time_key: slotKey,
     package_id: matchedPkg ? matchedPkg.id : null,
     package_name: resolvedPackageName,
     package_price_idr: amounts.packagePriceIdr,
     payment_option: amounts.paymentOption,
     dp_percentage: amounts.dpPercentage,
     dp_amount_idr: amounts.dpAmountIdr,
+    paid_amount_idr: 0,
+    payment_method: 'Bank Nagari',
+    payment_history: [],
+    settled_at: null,
     remaining_amount_idr: amounts.remainingAmountIdr,
     payment_status: 'unpaid',
     payment_proof_url: '',
@@ -1095,25 +1135,62 @@ export async function updateBooking(
     payment_option?: PaymentOption;
     dp_percentage?: number;
     dp_amount_idr?: number;
+    paid_amount_idr?: number;
     remaining_amount_idr?: number;
     package_price_idr?: number;
+    payment_method?: string;
+    payment_history?: Array<{
+      amount_idr: number;
+      method: string;
+      note?: string;
+      recorded_at: string;
+    }>;
+    settled_at?: string | null;
   }
 ): Promise<BookingRecord> {
   const sb = getSupabase();
   if (sb) {
     await assertSupabaseAdmin(sb);
-    const { data, error } = await sb
+    const nowIso = new Date().toISOString();
+    let { data, error } = await sb
       .from('bookings')
       .update({
         ...patch,
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       })
       .eq('id', id)
       .select('*')
       .single();
+
+    // Graceful fallback if new finance columns haven't been migrated in Supabase yet
+    if (error && (error.code === 'PGRST204' || error.message.includes('column'))) {
+      const safePatch = {
+        status: patch.status,
+        admin_note: patch.admin_note,
+        payment_status: patch.payment_status,
+        payment_option: patch.payment_option,
+        dp_percentage: patch.dp_percentage,
+        dp_amount_idr: patch.dp_amount_idr,
+        remaining_amount_idr: patch.remaining_amount_idr,
+        package_price_idr: patch.package_price_idr,
+        updated_at: nowIso,
+      };
+      const cleaned = Object.fromEntries(
+        Object.entries(safePatch).filter(([, v]) => v !== undefined)
+      );
+      const retry = await sb
+        .from('bookings')
+        .update(cleaned)
+        .eq('id', id)
+        .select('*')
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
+
     if (error) {
       if (error.code === '23505') {
-        throw new Error('DATE_ALREADY_BOOKED');
+        throw new Error('SLOT_ALREADY_BOOKED');
       }
       throw error;
     }
@@ -1131,14 +1208,27 @@ export async function updateBooking(
   if (!target) throw new Error('BOOKING_NOT_FOUND');
 
   if (patch.status && ACTIVE_CALENDAR_STATUSES.has(patch.status)) {
-    const conflict = all.find(
-      (b) =>
-        b.id !== id &&
-        b.booking_date === target.booking_date &&
-        ACTIVE_CALENDAR_STATUSES.has(b.status)
-    );
-    if (conflict) {
-      throw new Error('DATE_ALREADY_BOOKED');
+    const activeEntries = all
+      .filter(
+        (b) =>
+          b.id !== id &&
+          b.booking_date === target.booking_date &&
+          ACTIVE_CALENDAR_STATUSES.has(b.status)
+      )
+      .map((b) => ({
+        booking_date: b.booking_date,
+        status: b.status as 'pending' | 'confirmed' | 'blocked',
+        session_time: b.session_time,
+        slot_time_key: b.slot_time_key ?? normalizeSlotTimeKey(b.session_time),
+      }));
+    if (
+      isSlotConflicting(
+        target.booking_date,
+        target.slot_time_key ?? target.session_time,
+        activeEntries
+      )
+    ) {
+      throw new Error('SLOT_ALREADY_BOOKED');
     }
   }
 
@@ -1197,35 +1287,71 @@ export async function syncExistingBookingToGoogleSheet(
   });
 }
 
-export async function blockDateManually(date: string, note: string): Promise<BookingRecord> {
+export async function blockDateManually(
+  date: string,
+  note: string,
+  slotTimeKey: string = FULL_DAY_SLOT_KEY
+): Promise<BookingRecord> {
   if (!parseIsoDateParts(date)) {
     throw new Error('INVALID_OR_PAST_DATE');
   }
+  const normalizedKey =
+    slotTimeKey === FULL_DAY_SLOT_KEY ? FULL_DAY_SLOT_KEY : normalizeSlotTimeKey(slotTimeKey);
+  const sessionLabel =
+    normalizedKey === FULL_DAY_SLOT_KEY ? 'Full Day (Fleksibel)' : formatSlotLabel(normalizedKey);
+
   const sb = getSupabase();
   if (sb) {
     await assertSupabaseAdmin(sb);
-    const { data, error } = await sb
+    let { data, error } = await sb
       .from('bookings')
       .insert({
         booking_code: generateBookingCode(date),
         booking_date: date,
-        session_time: 'Full Day (Fleksibel)',
+        session_time: sessionLabel,
+        slot_time_key: normalizedKey,
         package_id: null,
-        package_name: 'Studio Block',
+        package_name: normalizedKey === FULL_DAY_SLOT_KEY ? 'Studio Block' : `Blokir Slot ${normalizedKey}`,
         client_name: 'Jadwal Internal Studio',
         partner_or_brand: '',
         client_whatsapp: '',
         client_email: '',
         client_instagram: '',
         event_location: '-',
-        notes: note.trim() || 'Tanggal diblokir oleh admin.',
+        notes: note.trim() || 'Jadwal diblokir oleh admin.',
         admin_note: note.trim() || 'Diblokir manual.',
         status: 'blocked',
       })
       .select('*')
       .single();
+
+    if (error && (error.code === 'PGRST204' || error.message.includes('slot_time_key'))) {
+      const retry = await sb
+        .from('bookings')
+        .insert({
+          booking_code: generateBookingCode(date),
+          booking_date: date,
+          session_time: sessionLabel,
+          package_id: null,
+          package_name: normalizedKey === FULL_DAY_SLOT_KEY ? 'Studio Block' : `Blokir Slot ${normalizedKey}`,
+          client_name: 'Jadwal Internal Studio',
+          partner_or_brand: '',
+          client_whatsapp: '',
+          client_email: '',
+          client_instagram: '',
+          event_location: '-',
+          notes: note.trim() || 'Jadwal diblokir oleh admin.',
+          admin_note: note.trim() || 'Diblokir manual.',
+          status: 'blocked',
+        })
+        .select('*')
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
+
     if (error) {
-      if (error.code === '23505') throw new Error('DATE_ALREADY_BOOKED');
+      if (error.code === '23505') throw new Error('SLOT_ALREADY_BOOKED');
       throw error;
     }
     notifyStudioSync('bookings');
@@ -1234,27 +1360,33 @@ export async function blockDateManually(date: string, note: string): Promise<Boo
 
   assertLocalPreviewAdmin();
   const all = readJsonStorage<BookingRecord[]>(STORAGE_KEYS.bookings, createDefaultSeedBookings);
-  const conflict = all.find(
-    (b) => b.booking_date === date && ACTIVE_CALENDAR_STATUSES.has(b.status)
-  );
-  if (conflict) {
-    throw new Error('DATE_ALREADY_BOOKED');
+  const activeEntries = all
+    .filter((b) => b.booking_date === date && ACTIVE_CALENDAR_STATUSES.has(b.status))
+    .map((b) => ({
+      booking_date: b.booking_date,
+      status: b.status as 'pending' | 'confirmed' | 'blocked',
+      session_time: b.session_time,
+      slot_time_key: b.slot_time_key ?? normalizeSlotTimeKey(b.session_time),
+    }));
+  if (isSlotConflicting(date, normalizedKey, activeEntries)) {
+    throw new Error('SLOT_ALREADY_BOOKED');
   }
   const nowIso = new Date().toISOString();
   const created: BookingRecord = {
     id: generateUuid(),
     booking_code: generateBookingCode(date),
     booking_date: date,
-    session_time: 'Full Day (Fleksibel)',
+    session_time: sessionLabel,
+    slot_time_key: normalizedKey,
     package_id: null,
-    package_name: 'Studio Block',
+    package_name: normalizedKey === FULL_DAY_SLOT_KEY ? 'Studio Block' : `Blokir Slot ${normalizedKey}`,
     client_name: 'Jadwal Internal Studio',
     partner_or_brand: '',
     client_whatsapp: '',
     client_email: '',
     client_instagram: '',
     event_location: '-',
-    notes: note.trim() || 'Tanggal diblokir oleh admin.',
+    notes: note.trim() || 'Jadwal diblokir oleh admin.',
     admin_note: note.trim() || 'Diblokir manual.',
     status: 'blocked',
     created_at: nowIso,

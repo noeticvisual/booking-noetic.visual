@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion } from 'motion/react';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import {
   PORTAL_STUDIO_COVER_IMAGE,
@@ -20,6 +21,7 @@ import {
 } from '../utils/portfolioAlbum';
 import { normalizePortalUrl } from '../utils/urlNormalizer';
 import { EditorialImage } from './EditorialImage';
+import { EDITORIAL_EASE } from './MotionPrimitives';
 import { PortfolioAlbumCard } from './PortfolioAlbumCard';
 import { PortfolioAlbumModal } from './PortfolioAlbumModal';
 
@@ -33,29 +35,22 @@ interface PortalViewProps {
 
 const PORTAL_META = {
   portfolio: {
-    eyebrow: 'STORY BY NOETIC · ARSIP KARYA',
-    title: 'Portofolio noetic.visual',
-    description:
-      'Kumpulan cerita visual jujur meliputi Graduation, Wedding, Prewedding, Candid Wedding, Couple Session, Self Potret, Event/Grup, Produk & Architecture, serta Editing Services.',
-    ctaLabel: 'Buka Portofolio di Canva',
-    emptyHint: 'Menampilkan seluruh kategori karya terkurasi noetic.visual.',
+    eyebrow: 'storynv · nv.grads',
+    title: 'Portofolio',
+    subtitle: 'Arsip album foto terkurasi per layanan.',
+    ctaLabel: 'Buka Canva',
   },
   pricelist: {
-    eyebrow: 'INVESTASI & PAKET LAYANAN',
-    title: 'Pricelist Resmi noetic.visual',
-    description:
-      'Daftar tarif dan cakupan paket untuk 9 kategori layanan studio. Pilih langsung paket yang sesuai untuk mengisi formulir reservasi.',
+    eyebrow: 'Pricelist Resmi',
+    title: 'Paket & Tarif',
+    subtitle: 'Transparan per kategori layanan studio.',
     ctaLabel: 'Buka Pricelist Canva',
-    emptyHint: 'Menampilkan daftar paket aktif langsung dari studio.',
   },
   sorting: {
-    eyebrow: 'RUANG KURASI KLIEN',
-    title: 'Portal Sortir Foto & Seleksi Cetak',
-    description:
-      'Masuk ke ruang sortir daring untuk menandai foto favorit Anda sebelum proses penyuntingan akhir dan penyusunan album.',
-    ctaLabel: 'Buka Portal Sortir Foto',
-    emptyHint:
-      'Tautan galeri sortir umum belum diisi oleh admin, atau Anda dapat meminta tautan galeri pribadi langsung melalui WhatsApp studio.',
+    eyebrow: 'Ruang Klien',
+    title: 'Sortir Foto',
+    subtitle: 'Pilih bingkai favorit sebelum tahap editing.',
+    ctaLabel: 'Buka Portal Sortir',
   },
 };
 
@@ -109,17 +104,17 @@ export function PortalView({
       : portfolioPhotos.filter((item) => item.category === portfolioFilter);
 
   return (
-    <main className="min-h-[75vh] bg-[#F7F5F0]">
-      <div className="mx-auto max-w-[1200px] px-5 py-12 md:px-8 md:py-16">
-        <div className="flex flex-wrap items-end justify-between gap-6 border-b border-[#141413]/12 pb-6">
-          <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.14em] uppercase text-[#8C5E3C]">
+    <main className="min-h-[75vh] bg-[#0D0D0D] text-[#F5F5F5]">
+      <div className="mx-auto max-w-[1240px] px-5 py-12 md:px-8 md:py-16">
+        <div className="flex flex-wrap items-end justify-between gap-6 border-b border-[#F5F5F5]/10 pb-6">
+          <div className="max-w-xl">
+            <p className="font-mono text-[10px] font-medium tracking-[0.2em] uppercase text-[#C9A982]">
               {meta.eyebrow}
             </p>
-            <h1 className="mt-2 font-editorial text-4xl font-normal text-[#141413] sm:text-5xl">
+            <h1 className="mt-2 font-editorial text-4xl font-normal text-[#F5F5F5] sm:text-5xl">
               {meta.title}
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-[#5C5A55]">{meta.description}</p>
+            <p className="mt-2 text-xs text-[#9A9893]">{meta.subtitle}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -128,7 +123,7 @@ export function PortalView({
                 href={normalized.originalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 border border-[#141413]/25 px-4 py-2.5 text-xs font-medium text-[#141413] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#EFECE4]"
+                className="inline-flex items-center gap-2 border border-[#F5F5F5]/18 px-4 py-2.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] whitespace-nowrap transition-colors hover:border-[#C9A982]"
               >
                 <span>{meta.ctaLabel}</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -136,169 +131,160 @@ export function PortalView({
             )}
             <button
               type="button"
-              onClick={() => onBookPackage(undefined, kind === 'pricelist' && pricelistCategory !== 'Semua' ? pricelistCategory : undefined)}
-              className="inline-flex items-center gap-2 bg-[#141413] px-5 py-2.5 text-xs font-medium text-[#F7F5F0] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#8C5E3C] cursor-pointer"
+              onClick={() =>
+                onBookPackage(
+                  undefined,
+                  kind === 'pricelist' && pricelistCategory !== 'Semua'
+                    ? pricelistCategory
+                    : undefined
+                )
+              }
+              className="inline-flex items-center gap-2 bg-[#F5F5F5] px-5 py-2.5 text-xs font-medium text-[#0D0D0D] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#C9A982] cursor-pointer"
             >
-              <span>Ajukan Booking</span>
+              <span>Booking</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* Mode 1: Smart Embed inside Studio Frame (only when Canva /view?embed or embeddable host is used) */}
         {canRenderIframe ? (
-          <div className="mt-8">
-            <div className="border border-[#141413]/15 bg-[#FAF9F6]">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/12 px-4 py-3 text-xs text-[#5C5A55]">
-                <span>Tampilan Terintegrasi · {settings.vendor_name}</span>
-                <a
-                  href={normalized.originalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium text-[#141413] underline decoration-[#8C5E3C] underline-offset-4"
-                >
-                  Jika bingkai tidak termuat penuh, buka di tab baru
-                </a>
-              </div>
-              <iframe
-                src={normalized.embedUrl}
-                title={meta.title}
-                className="h-[72vh] min-h-[540px] w-full bg-white"
-                loading="lazy"
-                allowFullScreen
-              />
+          <div className="mt-8 border border-[#F5F5F5]/12 bg-[#141414] rounded-[2px] overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F5F5F5]/10 px-4 py-3 text-xs text-[#9A9893]">
+              <span>{settings.vendor_name}</span>
+              <a
+                href={normalized.originalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-[#F5F5F5] underline decoration-[#C9A982] underline-offset-4"
+              >
+                Buka tab baru
+              </a>
             </div>
+            <iframe
+              src={normalized.embedUrl}
+              title={meta.title}
+              className="h-[72vh] min-h-[540px] w-full bg-white"
+              loading="lazy"
+              allowFullScreen
+            />
           </div>
         ) : (
-          <div className="mt-8 space-y-10">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
+            className="mt-8 space-y-10"
+          >
             {/* PORTFOLIO VIEW */}
-            {kind === 'portfolio' && (() => {
-              const totalCuratedFrames = visibleShowcase.reduce(
-                (sum, item) => sum + getAlbumPhotos(item).length,
-                0
-              );
-              const featuredAlbum = visibleShowcase[0] ?? null;
-              const remainingAlbums = featuredAlbum ? visibleShowcase.slice(1) : [];
+            {kind === 'portfolio' &&
+              (() => {
+                const totalCuratedFrames = visibleShowcase.reduce(
+                  (sum, item) => sum + getAlbumPhotos(item).length,
+                  0
+                );
+                const featuredAlbum = visibleShowcase[0] ?? null;
+                const remainingAlbums = featuredAlbum ? visibleShowcase.slice(1) : [];
 
-              return (
-                <>
-                  <section className="grid gap-6 border border-[#141413]/15 bg-[#FAF9F6] p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
-                    <div className="lg:col-span-5">
-                      <p className="text-xs font-medium tracking-[0.14em] uppercase text-[#8C5E3C]">
-                        {PORTFOLIO_EDITORIAL.aboutEyebrow}
-                      </p>
-                      <h2 className="mt-2 font-editorial text-3xl font-normal leading-tight text-[#141413]">
-                        {PORTFOLIO_EDITORIAL.aboutHeadline}
-                      </h2>
-                    </div>
-                    <div className="lg:col-span-7 space-y-4 border-t border-[#141413]/12 pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
-                      <p className="text-sm leading-relaxed text-[#141413]">
-                        {PORTFOLIO_EDITORIAL.aboutBody}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 sm:gap-x-5 border-t border-[#141413]/10 pt-3 text-xs text-[#5C5A55]">
-                        <span className="whitespace-nowrap">
-                          <span className="tabular-nums-mono font-medium text-[#141413]">
-                            {visibleShowcase.length}
-                          </span>{' '}
-                          Album Sesi
-                        </span>
-                        <span aria-hidden="true" className="hidden sm:inline">·</span>
-                        <span className="whitespace-nowrap">
-                          <span className="tabular-nums-mono font-medium text-[#141413]">
-                            {totalCuratedFrames}
-                          </span>{' '}
-                          Lembar Foto
-                        </span>
-                        <span aria-hidden="true" className="hidden sm:inline">·</span>
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-4 border border-[#F5F5F5]/10 bg-[#141414] px-5 py-4 rounded-[2px]">
+                      <div className="min-w-0">
+                        <p className="font-editorial text-xl text-[#F5F5F5]">
+                          {PORTFOLIO_EDITORIAL.aboutHeadline}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[11px] text-[#9A9893]">
                         <span>
-                          Kurasi ideal{' '}
-                          <span className="tabular-nums-mono font-medium text-[#141413]">
+                          <strong className="text-[#F5F5F5]">{visibleShowcase.length}</strong> Album
+                        </span>
+                        <span>
+                          <strong className="text-[#F5F5F5]">{totalCuratedFrames}</strong> Foto
+                        </span>
+                        <span>
+                          Batas{' '}
+                          <strong className="text-[#C9A982]">
                             {RECOMMENDED_MIN_ALBUM_PHOTOS}–{MAX_ALBUM_PHOTOS_PER_SESSION}
-                          </span>{' '}
-                          foto per sesi
+                          </strong>{' '}
+                          foto/sesi
                         </span>
                       </div>
                     </div>
-                  </section>
 
-                  {/* Category filter bar (sharp 2px tabs, zero pills) */}
-                  <div>
-                    <div
-                      role="tablist"
-                      aria-label="Filter kategori portofolio"
-                      className="flex flex-wrap gap-2 border-b border-[#141413]/12 pb-4"
-                    >
-                      {(['Semua', ...SERVICE_CATEGORIES] as const).map((cat) => {
-                        const active = portfolioFilter === cat;
-                        return (
-                          <button
-                            key={cat}
-                            role="tab"
-                            type="button"
-                            aria-selected={active}
-                            onClick={() => setPortfolioFilter(cat)}
-                            className={`border px-3.5 py-2 text-xs font-medium rounded-[2px] whitespace-nowrap transition-colors cursor-pointer ${
-                              active
-                                ? 'border-[#141413] bg-[#141413] text-[#F7F5F0]'
-                                : 'border-[#141413]/20 bg-[#FAF9F6] text-[#5C5A55] hover:border-[#141413]/50 hover:text-[#141413]'
-                            }`}
-                          >
-                            {cat}
-                          </button>
-                        );
-                      })}
+                    <div>
+                      <div
+                        role="tablist"
+                        aria-label="Filter kategori portofolio"
+                        className="flex flex-wrap gap-2 border-b border-[#F5F5F5]/10 pb-4"
+                      >
+                        {(['Semua', ...SERVICE_CATEGORIES] as const).map((cat) => {
+                          const active = portfolioFilter === cat;
+                          return (
+                            <button
+                              key={cat}
+                              role="tab"
+                              type="button"
+                              aria-selected={active}
+                              onClick={() => setPortfolioFilter(cat)}
+                              className={`border px-3.5 py-2 text-xs font-medium rounded-[2px] whitespace-nowrap transition-colors cursor-pointer ${
+                                active
+                                  ? 'border-[#F5F5F5] bg-[#F5F5F5] text-[#0D0D0D]'
+                                  : 'border-[#F5F5F5]/14 bg-[#141414] text-[#9A9893] hover:border-[#F5F5F5]/35 hover:text-[#F5F5F5]'
+                              }`}
+                            >
+                              {cat}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {visibleShowcase.length === 0 ? (
+                        <div className="mt-8 border border-[#F5F5F5]/10 bg-[#141414] p-12 text-center text-xs text-[#9A9893] rounded-[2px]">
+                          Belum ada album pada kategori ini.
+                        </div>
+                      ) : (
+                        <div className="mt-8 space-y-12">
+                          {featuredAlbum && (
+                            <PortfolioAlbumCard
+                              item={featuredAlbum}
+                              featured
+                              onOpenAlbum={(item, idx = 0) =>
+                                setActiveAlbum({ item, initialIndex: idx })
+                              }
+                              onBookService={(cat) => onBookPackage(undefined, cat)}
+                            />
+                          )}
+
+                          {remainingAlbums.length > 0 && (
+                            <div className="space-y-6">
+                              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#F5F5F5]/10 pb-3">
+                                <h3 className="font-editorial text-2xl font-normal text-[#F5F5F5]">
+                                  Koleksi Album
+                                </h3>
+                                <p className="text-[11px] text-[#9A9893]">
+                                  Klik sampul untuk tampilan penuh.
+                                </p>
+                              </div>
+
+                              <div className="grid grid-cols-1 gap-x-8 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
+                                {remainingAlbums.map((item) => (
+                                  <PortfolioAlbumCard
+                                    key={item.id}
+                                    item={item}
+                                    onOpenAlbum={(targetItem, idx = 0) =>
+                                      setActiveAlbum({ item: targetItem, initialIndex: idx })
+                                    }
+                                    onBookService={(cat) => onBookPackage(undefined, cat)}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
-
-                    {visibleShowcase.length === 0 ? (
-                      <div className="mt-8 border border-[#141413]/12 bg-[#FAF9F6] p-12 text-center text-sm text-[#5C5A55]">
-                        Belum ada album foto yang ditampilkan pada kategori ini.
-                      </div>
-                    ) : (
-                      <div className="mt-8 space-y-12">
-                        {/* Featured Lead Monograph Album Spread */}
-                        {featuredAlbum && (
-                          <PortfolioAlbumCard
-                            item={featuredAlbum}
-                            featured
-                            onOpenAlbum={(item, idx = 0) =>
-                              setActiveAlbum({ item, initialIndex: idx })
-                            }
-                            onBookService={(cat) => onBookPackage(undefined, cat)}
-                          />
-                        )}
-
-                        {/* Layered Editorial Album Shelves */}
-                        {remainingAlbums.length > 0 && (
-                          <div className="space-y-6">
-                            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#141413]/12 pb-3">
-                              <h3 className="font-editorial text-2xl font-normal text-[#141413]">
-                                Koleksi Album Sesi Lainnya
-                              </h3>
-                              <p className="text-xs text-[#5C5A55]">
-                                Klik sampul untuk membuka slide album penuh, atau gunakan panah di bawah foto.
-                              </p>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-x-8 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
-                              {remainingAlbums.map((item) => (
-                                <PortfolioAlbumCard
-                                  key={item.id}
-                                  item={item}
-                                  onOpenAlbum={(targetItem, idx = 0) =>
-                                    setActiveAlbum({ item: targetItem, initialIndex: idx })
-                                  }
-                                  onBookService={(cat) => onBookPackage(undefined, cat)}
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </>
-              );
-            })()}
+                  </>
+                );
+              })()}
 
             {/* PRICELIST VIEW */}
             {kind === 'pricelist' && (
@@ -306,7 +292,7 @@ export function PortalView({
                 <div
                   role="tablist"
                   aria-label="Kategori layanan pricelist"
-                  className="flex flex-wrap gap-2 border-b border-[#141413]/12 pb-4"
+                  className="flex flex-wrap gap-2 border-b border-[#F5F5F5]/10 pb-4"
                 >
                   {availablePricelistCategories.map((cat) => {
                     const active = pricelistCategory === cat;
@@ -319,8 +305,8 @@ export function PortalView({
                         onClick={() => setPricelistCategory(cat)}
                         className={`border px-3.5 py-2 text-xs font-medium rounded-[2px] whitespace-nowrap transition-colors cursor-pointer ${
                           active
-                            ? 'border-[#141413] bg-[#141413] text-[#F7F5F0]'
-                            : 'border-[#141413]/20 bg-[#FAF9F6] text-[#5C5A55] hover:border-[#141413]/50 hover:text-[#141413]'
+                            ? 'border-[#F5F5F5] bg-[#F5F5F5] text-[#0D0D0D]'
+                            : 'border-[#F5F5F5]/14 bg-[#141414] text-[#9A9893] hover:border-[#F5F5F5]/35 hover:text-[#F5F5F5]'
                         }`}
                       >
                         {cat}
@@ -334,88 +320,57 @@ export function PortalView({
                     onClick={() => setPricelistCategory('Semua')}
                     className={`border px-3.5 py-2 text-xs font-medium rounded-[2px] whitespace-nowrap transition-colors cursor-pointer ${
                       pricelistCategory === 'Semua'
-                        ? 'border-[#8C5E3C] bg-[#8C5E3C] text-[#F7F5F0]'
-                        : 'border-[#141413]/20 bg-[#FAF9F6] text-[#5C5A55] hover:border-[#141413]/50 hover:text-[#141413]'
+                        ? 'border-[#C9A982] bg-[#C9A982] text-[#0D0D0D]'
+                        : 'border-[#F5F5F5]/14 bg-[#141414] text-[#9A9893] hover:border-[#F5F5F5]/35 hover:text-[#F5F5F5]'
                     }`}
                   >
-                    Semua Kategori ({packages.length})
+                    Semua ({packages.length})
                   </button>
                 </div>
 
-                <div className="border border-[#141413]/15 bg-[#FAF9F6] p-6 sm:p-8">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#141413]/12 pb-4">
-                    <h2 className="font-editorial text-2xl font-normal text-[#141413]">
-                      {pricelistCategory === 'Semua'
-                        ? 'Seluruh Daftar Paket Studio'
-                        : `Paket Layanan · ${pricelistCategory}`}
+                <div className="border border-[#F5F5F5]/12 bg-[#141414] p-6 sm:p-8 rounded-[2px]">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#F5F5F5]/10 pb-4">
+                    <h2 className="font-editorial text-2xl font-normal text-[#F5F5F5]">
+                      {pricelistCategory === 'Semua' ? 'Semua Paket' : pricelistCategory}
                     </h2>
-                    <span className="tabular-nums-mono text-xs text-[#5C5A55]">
-                      {visiblePackages.length} paket tersedia
+                    <span className="font-mono text-xs text-[#9A9893]">
+                      {visiblePackages.length} paket
                     </span>
                   </div>
 
-                  <div className="divide-y divide-[#141413]/12">
+                  <div className="divide-y divide-[#F5F5F5]/10">
                     {visiblePackages.map((pkg) => (
                       <div
                         key={pkg.id}
-                        className="grid gap-4 py-5 md:grid-cols-12 md:items-center"
+                        className="grid grid-cols-1 gap-4 py-5 md:grid-cols-12 md:items-center"
                       >
-                        <div className="md:col-span-5">
-                          <div className="flex items-center gap-2 text-xs text-[#5C5A55]">
+                        <div className="md:col-span-5 min-w-0">
+                          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[#9A9893]">
                             <span>{pkg.category}</span>
-                            <span aria-hidden="true">·</span>
+                            <span>·</span>
                             <span>{pkg.duration_label}</span>
                           </div>
-                          <h3 className="mt-1 font-editorial text-2xl text-[#141413]">{pkg.name}</h3>
+                          <h3 className="mt-1 font-editorial text-2xl text-[#F5F5F5]">
+                            {pkg.name}
+                          </h3>
                         </div>
-                        <div className="md:col-span-4 text-xs leading-relaxed text-[#5C5A55]">
+                        <div className="md:col-span-4 text-xs leading-relaxed text-[#9A9893]">
                           {pkg.deliverables}
                         </div>
                         <div className="flex items-center justify-between gap-4 md:col-span-3 md:justify-end">
-                          <span className="tabular-nums-mono text-base font-medium text-[#141413]">
+                          <span className="font-mono text-sm font-medium tabular-nums text-[#C9A982]">
                             {formatIdrCurrency(pkg.price_idr)}
                           </span>
                           <button
                             type="button"
                             onClick={() => onBookPackage(pkg.id, pkg.category)}
-                            className="border border-[#141413]/25 px-4 py-2 text-xs font-medium text-[#141413] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#141413] hover:text-[#F7F5F0] cursor-pointer"
+                            className="border border-[#F5F5F5]/20 px-4 py-2 text-xs font-medium text-[#F5F5F5] rounded-[2px] whitespace-nowrap transition-colors hover:border-[#F5F5F5] hover:bg-[#F5F5F5] hover:text-[#0D0D0D] cursor-pointer"
                           >
-                            Pilih Paket
+                            Pilih
                           </button>
                         </div>
                       </div>
                     ))}
-                  </div>
-                </div>
-
-                {/* Official studio notes from pricelistnoeticvisual */}
-                <div className="grid gap-4 border border-[#141413]/12 bg-[#EFECE4]/70 p-6 md:grid-cols-3">
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wider text-[#141413]">
-                      Akomodasi &amp; Transportasi
-                    </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#5C5A55]">
-                      Tarif paket belum termasuk biaya akomodasi dan transportasi untuk sesi di luar
-                      area Batusangkar (syarat &amp; ketentuan berlaku).
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wider text-[#141413]">
-                      Pengiriman File Google Drive
-                    </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#5C5A55]">
-                      Seluruh soft file dokumentasi diserahkan melalui tautan Google Drive dan aktif
-                      diakses selama 1 bulan penuh.
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wider text-[#141413]">
-                      Referensi Visual Klien
-                    </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#5C5A55]">
-                      Studio terbuka terhadap referensi konsep atau moodboard visual dari klien agar
-                      hasil tetap personal dan sesuai keinginan.
-                    </p>
                   </div>
                 </div>
               </>
@@ -423,86 +378,58 @@ export function PortalView({
 
             {/* SORTING VIEW */}
             {kind === 'sorting' && (
-              <>
-                {normalized.valid ? (
-                  <div className="grid gap-6 border border-[#141413]/15 bg-[#FAF9F6] md:grid-cols-12">
-                    <div className="md:col-span-6 bg-[#EFECE4]">
-                      <EditorialImage
-                        src={PORTAL_STUDIO_COVER_IMAGE}
-                        alt={meta.title}
-                        className="h-64 md:h-full md:min-h-[320px]"
-                        aspectClassName="aspect-[16/9]"
-                      />
-                    </div>
-                    <div className="flex flex-col justify-between p-6 sm:p-8 md:col-span-6">
-                      <div>
-                        <p className="text-xs font-medium uppercase tracking-wider text-[#8C5E3C]">
-                          Portal Sortir Terverifikasi
-                        </p>
-                        <h2 className="mt-2 font-editorial text-3xl font-normal text-[#141413]">
-                          {meta.ctaLabel}
-                        </h2>
-                        <p className="mt-3 text-sm leading-relaxed text-[#5C5A55]">
-                          {meta.description}
-                        </p>
-                      </div>
-                      <div className="mt-6 flex flex-wrap items-center gap-3">
-                        <a
-                          href={normalized.originalUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 bg-[#141413] px-5 py-3 text-sm font-medium text-[#F7F5F0] rounded-[2px] transition-colors hover:bg-[#8C5E3C]"
-                        >
-                          <span>{meta.ctaLabel}</span>
-                          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                        </a>
-                      </div>
-                    </div>
+              <div className="grid grid-cols-1 gap-6 border border-[#F5F5F5]/12 bg-[#141414] md:grid-cols-12 rounded-[2px] overflow-hidden">
+                <div className="md:col-span-6 bg-[#0D0D0D]">
+                  <EditorialImage
+                    src={PORTAL_STUDIO_COVER_IMAGE}
+                    alt={meta.title}
+                    className="h-64 md:h-full md:min-h-[320px]"
+                    aspectClassName="aspect-[16/9]"
+                  />
+                </div>
+                <div className="flex flex-col justify-between p-6 sm:p-8 md:col-span-6">
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#C9A982]">
+                      {normalized.valid ? 'Portal Aktif' : 'Tautan Privat'}
+                    </p>
+                    <h2 className="mt-2 font-editorial text-3xl font-normal text-[#F5F5F5]">
+                      {normalized.valid ? meta.ctaLabel : 'Minta Tautan Galeri Anda'}
+                    </h2>
+                    <p className="mt-3 text-xs leading-relaxed text-[#9A9893]">
+                      {normalized.valid
+                        ? 'Pilih foto favorit langsung melalui ruang sortir daring.'
+                        : 'Sertakan kode booking saat menghubungi studio via WhatsApp.'}
+                    </p>
                   </div>
-                ) : (
-                  <div className="grid gap-6 border border-[#141413]/15 bg-[#FAF9F6] md:grid-cols-12">
-                    <div className="md:col-span-5 bg-[#EFECE4]">
-                      <EditorialImage
-                        src={PORTAL_STUDIO_COVER_IMAGE}
-                        alt="Meja kurasi foto cetak arsip studio"
-                        className="h-64 md:h-full"
-                        aspectClassName="aspect-[16/9]"
-                      />
-                    </div>
-                    <div className="p-6 sm:p-8 md:col-span-7">
-                      <h2 className="font-editorial text-2xl font-normal text-[#141413]">
-                        Butuh tautan galeri sortir pribadi Anda?
-                      </h2>
-                      <p className="mt-3 text-sm leading-relaxed text-[#5C5A55]">
-                        Setiap klien yang telah menyelesaikan sesi pemotretan menerima tautan
-                        Google Drive dan galeri sortir privat. Hubungi studio via WhatsApp atau
-                        email dengan menyertakan kode booking Anda.
-                      </p>
-                      <div className="mt-6 flex flex-wrap items-center gap-3">
-                        <a
-                          href={`https://wa.me/${settings.admin_whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(
-                            `Halo tim ${settings.vendor_name}, saya ingin meminta tautan galeri sortir foto / Google Drive untuk sesi saya.`
-                          )}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 bg-[#141413] px-5 py-3 text-xs font-medium text-[#F7F5F0] rounded-[2px] hover:bg-[#8C5E3C]"
-                        >
-                          <span>Minta Tautan via WhatsApp</span>
-                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        </a>
-                        <a
-                          href={`mailto:${settings.admin_email}`}
-                          className="border border-[#141413]/25 px-5 py-3 text-xs font-medium text-[#141413] rounded-[2px] hover:bg-[#EFECE4]"
-                        >
-                          {settings.admin_email}
-                        </a>
-                      </div>
-                    </div>
+                  <div className="mt-6 flex flex-wrap items-center gap-3">
+                    {normalized.valid ? (
+                      <a
+                        href={normalized.originalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 bg-[#F5F5F5] px-5 py-3 text-xs font-medium text-[#0D0D0D] rounded-[2px] transition-colors hover:bg-[#C9A982]"
+                      >
+                        <span>{meta.ctaLabel}</span>
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <a
+                        href={`https://wa.me/${settings.admin_whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(
+                          `Halo tim ${settings.vendor_name}, saya ingin meminta tautan galeri sortir foto untuk sesi saya.`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 bg-[#F5F5F5] px-5 py-3 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982]"
+                      >
+                        <span>Hubungi WhatsApp</span>
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    )}
                   </div>
-                )}
-              </>
+                </div>
+              </div>
             )}
-          </div>
+          </motion.div>
         )}
       </div>
 
