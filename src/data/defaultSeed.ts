@@ -12,8 +12,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   id: 1,
   vendor_name: 'noetic.visual',
   hero_preset: 'split',
-  hero_eyebrow: 'STORY BY NOETIC · BATUSANGKAR & DESTINASI',
-  hero_headline: 'We turn moments into feelings — jujur, intim, dan abadi.',
+  hero_eyebrow: 'STORY BY NOETIC · SUMATRA BARAT',
+  hero_headline: 'We turn moments into feelings.',
   hero_accent_word: 'into feelings',
   hero_subheadline:
     'Noetic Visual started with one focus. Capture moments that feel honest. A lot of photos look good. Not all of them feel alive. Here, you get both.',

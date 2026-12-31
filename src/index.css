@@ -4,32 +4,32 @@
   --font-serif: "Cormorant Garamond", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-obsidian: #0D0D0D;
-  --color-surface: #141414;
-  --color-surface-raised: #1B1B1B;
-  --color-ink: #F5F5F5;
-  --color-ink-muted: #9A9893;
-  --color-accent: #C9A982;
-  --color-accent-hover: #DFC39F;
-  --color-paper: #0D0D0D;
-  --color-paper-alt: #141414;
-  --color-bronze: #C9A982;
-  --color-bronze-hover: #DFC39F;
+  --color-paper: #FFFFFF;
+  --color-paper-alt: #F8F7F4;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #F4F2ED;
+  --color-ink: #141312;
+  --color-ink-muted: #5F5B54;
+  --color-accent: #8C683D;
+  --color-accent-hover: #70522E;
+  --color-bronze: #8C683D;
+  --color-bronze-hover: #70522E;
+  --color-obsidian: #141312;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #0D0D0D;
-    color: #F5F5F5;
+    background-color: #FFFFFF;
+    color: #141312;
     scroll-behavior: smooth;
-    color-scheme: dark;
+    color-scheme: light;
     overflow-x: clip;
   }
 
   body {
-    background-color: #0D0D0D;
-    color: #F5F5F5;
+    background-color: #FFFFFF;
+    color: #141312;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
@@ -40,8 +40,8 @@
   }
 
   ::selection {
-    background-color: #C9A982;
-    color: #0D0D0D;
+    background-color: #141312;
+    color: #FFFFFF;
   }
 }
 
@@ -54,28 +54,32 @@
   text-wrap: balance;
 }
 
-/* Subtle custom scrollbars for dark editorial tables & filmstrips */
+/* Subtle custom scrollbars for light editorial tables & filmstrips */
+.light-scroll::-webkit-scrollbar,
 .dark-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
+.light-scroll::-webkit-scrollbar-track,
 .dark-scroll::-webkit-scrollbar-track {
-  background: #111111;
+  background: #F4F2ED;
 }
 
+.light-scroll::-webkit-scrollbar-thumb,
 .dark-scroll::-webkit-scrollbar-thumb {
-  background: rgba(245, 245, 245, 0.18);
+  background: rgba(20, 19, 18, 0.2);
   border-radius: 2px;
 }
 
+.light-scroll::-webkit-scrollbar-thumb:hover,
 .dark-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(201, 169, 130, 0.55);
+  background: rgba(140, 104, 61, 0.6);
 }
 
 /* Compositor-only album slide animations */
 .album-track {
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
@@ -84,14 +88,14 @@
 }
 
 .album-progress-fill {
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
   transform-origin: left center;
 }
 
 @keyframes albumModalReveal {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.988);
+    transform: translate3d(0, 16px, 0) scale(0.985);
   }
   to {
     opacity: 1;
@@ -108,34 +112,82 @@
   }
 }
 
+@keyframes studioMarquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.studio-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: studioMarquee 32s linear infinite;
+  will-change: transform;
+}
+
+.studio-marquee-wrap:hover .studio-marquee-track {
+  animation-play-state: paused;
+}
+
 .album-modal-backdrop {
-  animation: albumBackdropReveal 220ms ease-out both;
+  animation: albumBackdropReveal 240ms ease-out both;
 }
 
 .album-modal-sheet {
-  animation: albumModalReveal 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: albumModalReveal 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .album-sheet-back {
-  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Native date/time inputs aligned to dark theme */
+/* Soft editorial elevation for white paper cards */
+.editorial-card-hover {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+.editorial-card-hover:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow: 0 18px 40px -28px rgba(20, 19, 18, 0.24);
+}
+
+/* Seamless white-page blend for studio monogram on dark backdrop */
+.hero-monogram-blend {
+  filter: invert(1) grayscale(1) contrast(1.22) brightness(1.08);
+  mix-blend-mode: multiply;
+  -webkit-mask-image: radial-gradient(circle at center, #000 54%, transparent 90%);
+  mask-image: radial-gradient(circle at center, #000 54%, transparent 90%);
+}
+
+/* Native date/time inputs aligned to clean light theme */
 input[type="date"]::-webkit-calendar-picker-indicator,
 input[type="time"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.88);
+  filter: none;
+  opacity: 0.65;
   cursor: pointer;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .album-track,
   .album-progress-fill,
-  .album-sheet-back {
+  .album-sheet-back,
+  .editorial-card-hover {
     transition: none !important;
   }
 
   .album-modal-backdrop,
-  .album-modal-sheet {
+  .album-modal-sheet,
+  .studio-marquee-track {
     animation: none !important;
   }
 }

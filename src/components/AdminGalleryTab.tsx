@@ -320,17 +320,17 @@ export function AdminGalleryTab({
     <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
       <form
         onSubmit={handleSaveForm}
-        className="lg:col-span-5 border border-[#F5F5F5]/12 bg-[#141414] p-6 space-y-4"
+        className="lg:col-span-5 border border-[#141312]/12 bg-[#FFFFFF] p-6 space-y-4"
       >
-        <div className="flex items-center justify-between border-b border-[#F5F5F5]/10 pb-3">
-          <h2 className="font-editorial text-2xl text-[#F5F5F5]">
+        <div className="flex items-center justify-between border-b border-[#141312]/10 pb-3">
+          <h2 className="font-editorial text-2xl text-[#141312]">
             {editingId ? 'Edit Portofolio & Album' : 'Tambah Portofolio dari Galeri'}
           </h2>
           {editingId && (
             <button
               type="button"
               onClick={resetForm}
-              className="text-xs text-[#C9A982] underline cursor-pointer"
+              className="text-xs text-[#8C683D] underline cursor-pointer"
             >
               Batal Edit
             </button>
@@ -339,7 +339,7 @@ export function AdminGalleryTab({
 
         {/* Direct Gallery Picker for Cover Photo */}
         <div className="space-y-2.5">
-          <div className="h-48 overflow-hidden border border-[#F5F5F5]/12 bg-[#1B1B1B]">
+          <div className="h-48 overflow-hidden border border-[#141312]/12 bg-[#F4F2ED]">
             {imageSrc ? (
               <EditorialImage
                 src={imageSrc}
@@ -347,8 +347,8 @@ export function AdminGalleryTab({
                 className="h-full"
               />
             ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-xs text-[#9A9893]">
-                <ImagePlus className="h-6 w-6 text-[#C9A982]" aria-hidden="true" />
+              <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-xs text-[#5F5B54]">
+                <ImagePlus className="h-6 w-6 text-[#8C683D]" aria-hidden="true" />
                 <span>Belum ada foto sampul dipilih. Pilih foto langsung dari galeri perangkat Anda.</span>
               </div>
             )}
@@ -356,9 +356,9 @@ export function AdminGalleryTab({
 
           <label
             htmlFor="gallery-photo-file-input"
-            className="inline-flex w-full items-center justify-center gap-2 border border-[#F5F5F5]/25 bg-[#0D0D0D] px-4 py-2.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B] cursor-pointer"
+            className="inline-flex w-full items-center justify-center gap-2 border border-[#141312]/25 bg-[#F8F7F4] px-4 py-2.5 text-xs font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED] cursor-pointer"
           >
-            <ImagePlus className="h-4 w-4 text-[#C9A982]" aria-hidden="true" />
+            <ImagePlus className="h-4 w-4 text-[#8C683D]" aria-hidden="true" />
             <span>{uploadingFile ? 'Memproses foto sampul...' : 'Pilih Foto Sampul dari Galeri'}</span>
             <input
               id="gallery-photo-file-input"
@@ -372,22 +372,22 @@ export function AdminGalleryTab({
         </div>
 
         {/* Additional Album Photos Upload */}
-        <div className="border border-[#F5F5F5]/10 bg-[#0D0D0D] p-3.5 space-y-3">
+        <div className="border border-[#141312]/10 bg-[#F8F7F4] p-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-medium text-[#F5F5F5]">
+              <p className="text-xs font-medium text-[#141312]">
                 Foto Album Sesi{' '}
-                <span className="tabular-nums-mono text-[#C9A982]">
+                <span className="tabular-nums-mono text-[#8C683D]">
                   ({formTotalPhotos} / {MAX_ALBUM_PHOTOS_PER_SESSION})
                 </span>
               </p>
               <p
                 className={`text-[11px] ${
                   formQuota.tone === 'ideal'
-                    ? 'text-emerald-200'
+                    ? 'text-emerald-800'
                     : formQuota.tone === 'full' || formQuota.tone === 'over'
-                    ? 'text-[#C9A982]'
-                    : 'text-[#9A9893]'
+                    ? 'text-[#8C683D]'
+                    : 'text-[#5F5B54]'
                 }`}
               >
                 {formQuota.statusLabel} (1 sampul + {albumImages.length} tambahan)
@@ -397,8 +397,8 @@ export function AdminGalleryTab({
               htmlFor="gallery-album-files-input"
               className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium rounded-[2px] whitespace-nowrap shrink-0 ${
                 formCanAddMore && !uploadingAlbum
-                  ? 'border-[#C9A982] text-[#C9A982] hover:bg-[#1B1B1B] cursor-pointer'
-                  : 'border-[#F5F5F5]/15 text-[#9A9893]/60 bg-[#1B1B1B]/60 cursor-not-allowed'
+                  ? 'border-[#8C683D] text-[#8C683D] hover:bg-[#F4F2ED] cursor-pointer'
+                  : 'border-[#141312]/15 text-[#5F5B54]/60 bg-[#F4F2ED]/60 cursor-not-allowed'
               }`}
             >
               <Images className="h-3.5 w-3.5" aria-hidden="true" />
@@ -420,9 +420,9 @@ export function AdminGalleryTab({
               />
             </label>
           </div>
-          <div className="h-[2px] w-full bg-[#F5F5F5]/10">
+          <div className="h-[2px] w-full bg-[#141312]/5">
             <div
-              className="album-progress-fill h-full w-full bg-[#C9A982]"
+              className="album-progress-fill h-full w-full bg-[#8C683D]"
               style={{
                 transform: `scaleX(${Math.min(1, formTotalPhotos / MAX_ALBUM_PHOTOS_PER_SESSION)})`,
               }}
@@ -434,7 +434,7 @@ export function AdminGalleryTab({
               {albumImages.map((src, idx) => (
                 <div
                   key={`${src.slice(0, 32)}-${idx}`}
-                  className="group relative h-16 overflow-hidden border border-[#F5F5F5]/12 bg-[#1B1B1B]"
+                  className="group relative h-16 overflow-hidden border border-[#141312]/12 bg-[#F4F2ED]"
                 >
                   <EditorialImage
                     src={src}
@@ -446,7 +446,7 @@ export function AdminGalleryTab({
                     type="button"
                     onClick={() => handleRemoveFormAlbumPhoto(idx)}
                     aria-label={`Hapus foto album ${idx + 1}`}
-                    className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center bg-black/80 text-[#0D0D0D] rounded-[2px] hover:bg-[#991B1B] cursor-pointer"
+                    className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center bg-black/80 text-[#FFFFFF] rounded-[2px] hover:bg-[#991B1B] cursor-pointer"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -466,7 +466,7 @@ export function AdminGalleryTab({
             value={imageSrc}
             onChange={(e) => setImageSrc(e.target.value)}
             placeholder="Terisi otomatis saat memilih dari galeri"
-            className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-xs rounded-[2px]"
+            className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-xs rounded-[2px]"
           />
         </div>
 
@@ -479,7 +479,7 @@ export function AdminGalleryTab({
               id="gallery-photo-category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+              className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
             >
               {SERVICE_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
@@ -498,7 +498,7 @@ export function AdminGalleryTab({
               value={eyebrow}
               onChange={(e) => setEyebrow(e.target.value)}
               placeholder="Contoh: NV.GRADS"
-              className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+              className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
             />
           </div>
         </div>
@@ -513,7 +513,7 @@ export function AdminGalleryTab({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Contoh: Sesi Wisuda Personal Batusangkar"
-            className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+            className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
           />
         </div>
 
@@ -527,7 +527,7 @@ export function AdminGalleryTab({
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
             placeholder="Deskripsi singkat suasana atau konsep pemotretan."
-            className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+            className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
           />
         </div>
 
@@ -541,7 +541,7 @@ export function AdminGalleryTab({
               type="number"
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value)}
-              className="tabular-nums-mono mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+              className="tabular-nums-mono mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
             />
           </div>
           <label className="mt-4 flex items-center gap-2 text-xs font-medium cursor-pointer">
@@ -549,7 +549,7 @@ export function AdminGalleryTab({
               type="checkbox"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
-              className="h-4 w-4 accent-[#C9A982]"
+              className="h-4 w-4 accent-[#8C683D]"
             />
             <span>Tampilkan di Portofolio Client</span>
           </label>
@@ -558,7 +558,7 @@ export function AdminGalleryTab({
         <button
           type="submit"
           disabled={savingPhoto || uploadingFile || uploadingAlbum}
-          className="inline-flex w-full items-center justify-center gap-2 bg-[#F5F5F5] px-5 py-3 text-sm font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982] disabled:opacity-50 cursor-pointer"
+          className="inline-flex w-full items-center justify-center gap-2 bg-[#141312] px-5 py-3 text-sm font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#8C683D] disabled:opacity-50 cursor-pointer"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>
@@ -571,15 +571,15 @@ export function AdminGalleryTab({
         </button>
       </form>
 
-      <div className="lg:col-span-7 border border-[#F5F5F5]/12 bg-[#141414]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F5F5F5]/10 px-5 py-4">
+      <div className="lg:col-span-7 border border-[#141312]/12 bg-[#FFFFFF]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141312]/10 px-5 py-4">
           <div>
-            <p className="text-xs font-medium text-[#F5F5F5]">
+            <p className="text-xs font-medium text-[#141312]">
               Portofolio &amp; Album Terpasang ({photos.length})
             </p>
-            <p className="mt-0.5 text-[11px] text-[#9A9893]">
+            <p className="mt-0.5 text-[11px] text-[#5F5B54]">
               Foto lama tetap aman tersimpan. Penambahan foto baru dibatasi maksimal{' '}
-              <span className="tabular-nums-mono font-medium text-[#F5F5F5]">
+              <span className="tabular-nums-mono font-medium text-[#141312]">
                 {RECOMMENDED_MIN_ALBUM_PHOTOS}–{MAX_ALBUM_PHOTOS_PER_SESSION} foto
               </span>{' '}
               per sesi layanan (1 sampul + maksimal 14 tambahan).
@@ -589,7 +589,7 @@ export function AdminGalleryTab({
             aria-label="Filter kategori foto galeri admin"
             value={filterCat}
             onChange={(e) => setFilterCat(e.target.value)}
-            className="border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-1.5 text-xs rounded-[2px]"
+            className="border border-[#141312]/15 bg-[#F8F7F4] px-3 py-1.5 text-xs rounded-[2px]"
           >
             <option value="Semua">Semua Kategori</option>
             {Array.from(new Set([...SERVICE_CATEGORIES, ...photos.map((p) => p.category)])).map(
@@ -603,11 +603,11 @@ export function AdminGalleryTab({
         </div>
 
         {visiblePhotos.length === 0 ? (
-          <div className="p-10 text-center text-sm text-[#9A9893]">
+          <div className="p-10 text-center text-sm text-[#5F5B54]">
             Belum ada foto tersimpan pada kategori ini. Tambahkan foto melalui formulir di samping.
           </div>
         ) : (
-          <div className="divide-y divide-[#F5F5F5]/10">
+          <div className="divide-y divide-[#141312]/10">
             {visiblePhotos.map((item) => {
               const itemAlbum = item.album_images ?? [];
               const itemTotal = 1 + itemAlbum.length;
@@ -616,39 +616,39 @@ export function AdminGalleryTab({
               return (
                 <div key={item.id} className="p-5 space-y-3">
                   <div className="grid gap-4 sm:grid-cols-12 sm:items-center">
-                    <div className="sm:col-span-3 h-28 overflow-hidden border border-[#F5F5F5]/12 bg-[#1B1B1B]">
+                    <div className="sm:col-span-3 h-28 overflow-hidden border border-[#141312]/12 bg-[#F4F2ED]">
                       <EditorialImage src={item.image_src} alt={item.title} className="h-full" />
                     </div>
 
                     <div className="sm:col-span-6">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#9A9893]">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5F5B54]">
                         <span className="tabular-nums-mono">#{item.sort_order ?? 0}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="text-[#C9A982] font-medium">{item.category}</span>
+                        <span className="text-[#8C683D] font-medium">{item.category}</span>
                         <span aria-hidden="true">·</span>
                         <span
-                          className={item.is_active !== false ? 'text-[#F5F5F5]' : 'text-rose-200'}
+                          className={item.is_active !== false ? 'text-[#141312]' : 'text-rose-800'}
                         >
                           {item.is_active !== false ? 'Aktif' : 'Disembunyikan'}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="tabular-nums-mono font-medium text-[#F5F5F5]">
+                        <span className="tabular-nums-mono font-medium text-[#141312]">
                           {itemTotal} / {MAX_ALBUM_PHOTOS_PER_SESSION} foto
                         </span>
                       </div>
-                      <h3 className="mt-1 font-editorial text-xl text-[#F5F5F5]">{item.title}</h3>
+                      <h3 className="mt-1 font-editorial text-xl text-[#141312]">{item.title}</h3>
                       {item.caption && (
-                        <p className="mt-1 text-xs leading-relaxed text-[#9A9893]">
+                        <p className="mt-1 text-xs leading-relaxed text-[#5F5B54]">
                           {item.caption}
                         </p>
                       )}
                       <p
                         className={`mt-1.5 text-[11px] ${
                           itemQuota.tone === 'ideal'
-                            ? 'text-emerald-200'
+                            ? 'text-emerald-800'
                             : itemQuota.tone === 'full' || itemQuota.tone === 'over'
-                            ? 'text-[#C9A982]'
-                            : 'text-[#9A9893]'
+                            ? 'text-[#8C683D]'
+                            : 'text-[#5F5B54]'
                         }`}
                       >
                         {itemQuota.statusLabel}
@@ -659,8 +659,8 @@ export function AdminGalleryTab({
                       <label
                         className={`inline-flex items-center justify-center gap-1.5 border px-3 py-1.5 text-xs font-medium rounded-[2px] ${
                           itemCanAdd && addingAlbumId !== item.id
-                            ? 'border-[#C9A982] bg-[#0D0D0D] text-[#C9A982] hover:bg-[#1B1B1B] cursor-pointer'
-                            : 'border-[#F5F5F5]/15 bg-[#1B1B1B]/60 text-[#9A9893]/60 cursor-not-allowed'
+                            ? 'border-[#8C683D] bg-[#F8F7F4] text-[#8C683D] hover:bg-[#F4F2ED] cursor-pointer'
+                            : 'border-[#141312]/15 bg-[#F4F2ED]/60 text-[#5F5B54]/60 cursor-not-allowed'
                         }`}
                       >
                         <Images className="h-3 w-3" aria-hidden="true" />
@@ -680,8 +680,8 @@ export function AdminGalleryTab({
                           className="sr-only"
                         />
                       </label>
-                      <label className="inline-flex items-center justify-center gap-1.5 border border-[#F5F5F5]/18 bg-[#0D0D0D] px-3 py-1.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B] cursor-pointer">
-                        <RefreshCw className="h-3 w-3 text-[#C9A982]" aria-hidden="true" />
+                      <label className="inline-flex items-center justify-center gap-1.5 border border-[#141312]/18 bg-[#F8F7F4] px-3 py-1.5 text-xs font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED] cursor-pointer">
+                        <RefreshCw className="h-3 w-3 text-[#8C683D]" aria-hidden="true" />
                         <span>{replacingId === item.id ? 'Mengunggah...' : 'Ganti Sampul'}</span>
                         <input
                           type="file"
@@ -695,7 +695,7 @@ export function AdminGalleryTab({
                         <button
                           type="button"
                           onClick={() => handleEditItem(item)}
-                          className="flex-1 border border-[#F5F5F5]/15 px-3 py-1.5 text-xs font-medium hover:bg-[#1B1B1B] cursor-pointer"
+                          className="flex-1 border border-[#141312]/15 px-3 py-1.5 text-xs font-medium hover:bg-[#F4F2ED] cursor-pointer"
                         >
                           Edit
                         </button>
@@ -703,7 +703,7 @@ export function AdminGalleryTab({
                           type="button"
                           onClick={() => handleDelete(item)}
                           aria-label={`Hapus foto ${item.title}`}
-                          className="flex h-8 w-8 items-center justify-center border border-rose-400/25 text-rose-200 hover:bg-rose-500/12 cursor-pointer"
+                          className="flex h-8 w-8 items-center justify-center border border-rose-300 text-rose-800 hover:bg-rose-50 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -712,15 +712,15 @@ export function AdminGalleryTab({
                   </div>
 
                   {itemAlbum.length > 0 && (
-                    <div className="border-t border-[#F5F5F5]/10 pt-3">
-                      <p className="mb-2 text-[11px] font-medium text-[#9A9893]">
+                    <div className="border-t border-[#141312]/10 pt-3">
+                      <p className="mb-2 text-[11px] font-medium text-[#5F5B54]">
                         Foto Tambahan Album ({itemAlbum.length})
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {itemAlbum.map((albSrc, idx) => (
                           <div
                             key={`${item.id}-alb-${idx}`}
-                            className="relative h-14 w-14 overflow-hidden border border-[#F5F5F5]/12 bg-[#1B1B1B]"
+                            className="relative h-14 w-14 overflow-hidden border border-[#141312]/12 bg-[#F4F2ED]"
                           >
                             <EditorialImage
                               src={albSrc}
@@ -732,7 +732,7 @@ export function AdminGalleryTab({
                               type="button"
                               onClick={() => handleRemoveExistingAlbumPhoto(item, idx)}
                               aria-label={`Hapus foto album ${idx + 1} dari ${item.title}`}
-                              className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center bg-black/80 text-[#0D0D0D] hover:bg-[#991B1B] cursor-pointer"
+                              className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center bg-black/80 text-[#FFFFFF] hover:bg-[#991B1B] cursor-pointer"
                             >
                               <X className="h-2.5 w-2.5" />
                             </button>

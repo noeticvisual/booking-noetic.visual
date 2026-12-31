@@ -81,21 +81,21 @@ interface CustomTooltipProps {
 function DarkFinanceTooltip({ active, payload, label }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="rounded-[2px] border border-[#F5F5F5]/18 bg-[#141414] px-3 py-2 text-[11px] shadow-xl">
-      <p className="font-mono uppercase tracking-[0.14em] text-[#9A9893] mb-1.5">
+    <div className="rounded-[2px] border border-[#141312]/18 bg-[#FFFFFF] px-3 py-2 text-[11px] shadow-xl">
+      <p className="font-mono uppercase tracking-[0.14em] text-[#5F5B54] mb-1.5">
         {label}
       </p>
       <div className="space-y-1">
         {payload.map((entry, idx) => (
           <div key={idx} className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-1.5 text-[#F5F5F5]/80">
+            <span className="flex items-center gap-1.5 text-[#141312]/80">
               <span
                 className="h-2 w-2 rounded-[1px]"
-                style={{ backgroundColor: entry.color || '#C9A982' }}
+                style={{ backgroundColor: entry.color || '#8C683D' }}
               />
               {entry.name}
             </span>
-            <span className="font-mono tabular-nums text-[#F5F5F5]">
+            <span className="font-mono tabular-nums text-[#141312]">
               {formatIdrCurrency(Number(entry.value ?? 0))}
             </span>
           </div>
@@ -225,30 +225,30 @@ export function AdminFinanceTab({
 
   const statusBadgeClass = (status: FinanceClientRow['simpleStatus']) => {
     if (status === 'lunas') {
-      return 'border-[#C9A982]/45 bg-[#C9A982]/14 text-[#E6CFAF]';
+      return 'border-[#8C683D]/45 bg-[#8C683D]/14 text-[#E6CFAF]';
     }
     if (status === 'dp_masuk') {
-      return 'border-[#F5F5F5]/25 bg-[#F5F5F5]/8 text-[#F5F5F5]';
+      return 'border-[#141312]/25 bg-[#141312]/5 text-[#141312]';
     }
-    return 'border-[#F5F5F5]/12 bg-transparent text-[#9A9893]';
+    return 'border-[#141312]/12 bg-transparent text-[#5F5B54]';
   };
 
   return (
     <div className="space-y-8 min-w-0">
       {/* Header & Period Filter */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#F5F5F5]/12 pb-6">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#141312]/12 pb-6">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#C9A982]">
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#8C683D]">
             Keuangan Studio
           </p>
-          <h2 className="mt-1.5 font-serif text-2xl sm:text-3xl text-[#F5F5F5] tracking-tight">
+          <h2 className="mt-1.5 font-serif text-2xl sm:text-3xl text-[#141312] tracking-tight">
             Arus Kas &amp; Piutang
           </h2>
-          <p className="mt-1 text-xs text-[#9A9893]">{activeRange.label}</p>
+          <p className="mt-1 text-xs text-[#5F5B54]">{activeRange.label}</p>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-          <div className="inline-flex flex-wrap border border-[#F5F5F5]/14 bg-[#141414] p-0.5 rounded-[2px]">
+          <div className="inline-flex flex-wrap border border-[#141312]/14 bg-[#FFFFFF] p-0.5 rounded-[2px]">
             {PERIOD_OPTIONS.map((opt) => {
               const active = period === opt.id;
               return (
@@ -257,14 +257,14 @@ export function AdminFinanceTab({
                   type="button"
                   onClick={() => setPeriod(opt.id)}
                   className={`relative px-3.5 py-2 text-[11px] font-medium tracking-wide transition-colors rounded-[1px] ${
-                    active ? 'text-[#0D0D0D]' : 'text-[#9A9893] hover:text-[#F5F5F5]'
+                    active ? 'text-[#FFFFFF]' : 'text-[#5F5B54] hover:text-[#141312]'
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="finance-period-active"
                       transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
-                      className="absolute inset-0 bg-[#F5F5F5] rounded-[1px]"
+                      className="absolute inset-0 bg-[#141312] rounded-[1px]"
                     />
                   )}
                   <span className="relative z-10">{opt.label}</span>
@@ -283,32 +283,32 @@ export function AdminFinanceTab({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.2, ease: EDITORIAL_EASE }}
-            className="flex flex-wrap items-end gap-3 border border-[#F5F5F5]/12 bg-[#141414] p-4 rounded-[2px]"
+            className="flex flex-wrap items-end gap-3 border border-[#141312]/12 bg-[#FFFFFF] p-4 rounded-[2px]"
           >
             <div>
-              <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#9A9893] mb-1.5">
+              <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#5F5B54] mb-1.5">
                 Dari Tanggal
               </label>
               <input
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="border border-[#F5F5F5]/16 bg-[#0D0D0D] px-3 py-2 text-xs text-[#F5F5F5] rounded-[2px] focus:border-[#C9A982] focus:outline-none"
+                className="border border-[#141312]/16 bg-[#F8F7F4] px-3 py-2 text-xs text-[#141312] rounded-[2px] focus:border-[#8C683D] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#9A9893] mb-1.5">
+              <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#5F5B54] mb-1.5">
                 Sampai Tanggal
               </label>
               <input
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="border border-[#F5F5F5]/16 bg-[#0D0D0D] px-3 py-2 text-xs text-[#F5F5F5] rounded-[2px] focus:border-[#C9A982] focus:outline-none"
+                className="border border-[#141312]/16 bg-[#F8F7F4] px-3 py-2 text-xs text-[#141312] rounded-[2px] focus:border-[#8C683D] focus:outline-none"
               />
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-[#9A9893] pb-2">
-              <Calendar className="h-3.5 w-3.5 text-[#C9A982]" />
+            <div className="flex items-center gap-1.5 text-[11px] text-[#5F5B54] pb-2">
+              <Calendar className="h-3.5 w-3.5 text-[#8C683D]" />
               <span>Filter otomatis aktif</span>
             </div>
           </motion.div>
@@ -321,8 +321,8 @@ export function AdminFinanceTab({
           animate={{ opacity: 1, y: 0 }}
           className={`flex items-center justify-between gap-3 border px-4 py-2.5 text-xs rounded-[2px] ${
             feedback.type === 'ok'
-              ? 'border-[#C9A982]/40 bg-[#C9A982]/10 text-[#E6CFAF]'
-              : 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+              ? 'border-[#8C683D]/40 bg-[#8C683D]/10 text-[#E6CFAF]'
+              : 'border-rose-500/40 bg-rose-50 text-rose-800'
           }`}
         >
           <span>{feedback.text}</span>
@@ -342,18 +342,18 @@ export function AdminFinanceTab({
         <motion.div
           whileHover={{ y: -2 }}
           transition={{ duration: 0.2, ease: EDITORIAL_EASE }}
-          className="border border-[#F5F5F5]/12 bg-[#141414] p-5 rounded-[2px] min-w-0"
+          className="border border-[#141312]/12 bg-[#FFFFFF] p-5 rounded-[2px] min-w-0"
         >
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#9A9893]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#5F5B54]">
               Pemasukan Bersih
             </span>
-            <Wallet className="h-4 w-4 text-[#C9A982]" />
+            <Wallet className="h-4 w-4 text-[#8C683D]" />
           </div>
-          <p className="mt-3 font-serif text-2xl sm:text-[26px] text-[#F5F5F5] tabular-nums truncate">
+          <p className="mt-3 font-serif text-2xl sm:text-[26px] text-[#141312] tabular-nums truncate">
             <AnimatedMetric value={summary.netIncomeIdr} format={formatIdrCurrency} />
           </p>
-          <p className="mt-1.5 text-[11px] text-[#9A9893]">
+          <p className="mt-1.5 text-[11px] text-[#5F5B54]">
             {summary.paidCount} lunas · {summary.dpCount} DP masuk
           </p>
         </motion.div>
@@ -361,18 +361,18 @@ export function AdminFinanceTab({
         <motion.div
           whileHover={{ y: -2 }}
           transition={{ duration: 0.2, ease: EDITORIAL_EASE }}
-          className="border border-[#F5F5F5]/12 bg-[#141414] p-5 rounded-[2px] min-w-0"
+          className="border border-[#141312]/12 bg-[#FFFFFF] p-5 rounded-[2px] min-w-0"
         >
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#9A9893]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#5F5B54]">
               Sisa Pelunasan
             </span>
-            <Clock className="h-4 w-4 text-[#9A9893]" />
+            <Clock className="h-4 w-4 text-[#5F5B54]" />
           </div>
-          <p className="mt-3 font-serif text-2xl sm:text-[26px] text-[#F5F5F5] tabular-nums truncate">
+          <p className="mt-3 font-serif text-2xl sm:text-[26px] text-[#141312] tabular-nums truncate">
             <AnimatedMetric value={summary.totalReceivablesIdr} format={formatIdrCurrency} />
           </p>
-          <p className="mt-1.5 text-[11px] text-[#9A9893]">
+          <p className="mt-1.5 text-[11px] text-[#5F5B54]">
             {summary.unpaidCount} belum DP
           </p>
         </motion.div>
@@ -380,18 +380,18 @@ export function AdminFinanceTab({
         <motion.div
           whileHover={{ y: -2 }}
           transition={{ duration: 0.2, ease: EDITORIAL_EASE }}
-          className="border border-[#F5F5F5]/12 bg-[#141414] p-5 rounded-[2px] min-w-0"
+          className="border border-[#141312]/12 bg-[#FFFFFF] p-5 rounded-[2px] min-w-0"
         >
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#9A9893]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#5F5B54]">
               Klien Terjadwal
             </span>
-            <Users className="h-4 w-4 text-[#C9A982]" />
+            <Users className="h-4 w-4 text-[#8C683D]" />
           </div>
-          <p className="mt-3 font-serif text-2xl sm:text-[26px] text-[#F5F5F5] tabular-nums">
+          <p className="mt-3 font-serif text-2xl sm:text-[26px] text-[#141312] tabular-nums">
             <AnimatedMetric value={summary.scheduledClientsCount} format={(v) => `${v} Klien`} />
           </p>
-          <p className="mt-1.5 text-[11px] text-[#9A9893] truncate">
+          <p className="mt-1.5 text-[11px] text-[#5F5B54] truncate">
             Kontrak {formatIdrCurrency(summary.totalContractIdr)}
           </p>
         </motion.div>
@@ -399,18 +399,18 @@ export function AdminFinanceTab({
         <motion.div
           whileHover={{ y: -2 }}
           transition={{ duration: 0.2, ease: EDITORIAL_EASE }}
-          className="border border-[#F5F5F5]/12 bg-[#141414] p-5 rounded-[2px] min-w-0"
+          className="border border-[#141312]/12 bg-[#FFFFFF] p-5 rounded-[2px] min-w-0"
         >
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#9A9893]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#5F5B54]">
               Rata-rata Proyek
             </span>
-            <TrendingUp className="h-4 w-4 text-[#9A9893]" />
+            <TrendingUp className="h-4 w-4 text-[#5F5B54]" />
           </div>
-          <p className="mt-3 font-serif text-2xl sm:text-[26px] text-[#F5F5F5] tabular-nums truncate">
+          <p className="mt-3 font-serif text-2xl sm:text-[26px] text-[#141312] tabular-nums truncate">
             <AnimatedMetric value={summary.averageProjectValueIdr} format={formatIdrCurrency} />
           </p>
-          <p className="mt-1.5 text-[11px] text-[#9A9893]">
+          <p className="mt-1.5 text-[11px] text-[#5F5B54]">
             Per sesi terjadwal
           </p>
         </motion.div>
@@ -419,19 +419,19 @@ export function AdminFinanceTab({
       {/* Charts Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         {/* Income Trend Chart */}
-        <div className="xl:col-span-8 border border-[#F5F5F5]/12 bg-[#141414] p-5 rounded-[2px] min-w-0">
+        <div className="xl:col-span-8 border border-[#141312]/12 bg-[#FFFFFF] p-5 rounded-[2px] min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#9A9893]">
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#5F5B54]">
                 Tren Pemasukan
               </p>
-              <h3 className="mt-1 font-serif text-lg text-[#F5F5F5]">
+              <h3 className="mt-1 font-serif text-lg text-[#141312]">
                 Masuk vs Sisa Piutang
               </h3>
             </div>
-            <div className="flex items-center gap-4 text-[11px] text-[#9A9893]">
+            <div className="flex items-center gap-4 text-[11px] text-[#5F5B54]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-[1px] bg-[#C9A982]" />
+                <span className="h-2 w-2 rounded-[1px] bg-[#8C683D]" />
                 Masuk
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -443,7 +443,7 @@ export function AdminFinanceTab({
 
           <div className="h-[260px] w-full min-w-0">
             {trendSeries.length === 0 ? (
-              <div className="flex h-full items-center justify-center text-xs text-[#9A9893]">
+              <div className="flex h-full items-center justify-center text-xs text-[#5F5B54]">
                 Belum ada transaksi di periode ini.
               </div>
             ) : (
@@ -456,22 +456,22 @@ export function AdminFinanceTab({
                   />
                   <XAxis
                     dataKey="label"
-                    tick={{ fill: '#9A9893', fontSize: 10 }}
+                    tick={{ fill: '#5F5B54', fontSize: 10 }}
                     axisLine={{ stroke: 'rgba(245,245,245,0.12)' }}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={formatCompactIdr}
-                    tick={{ fill: '#9A9893', fontSize: 10 }}
+                    tick={{ fill: '#5F5B54', fontSize: 10 }}
                     axisLine={false}
                     tickLine={false}
                   />
-                  <Tooltip content={<DarkFinanceTooltip />} cursor={{ fill: 'rgba(245,245,245,0.04)' }} />
+                  <Tooltip content={<DarkFinanceTooltip />} cursor={{ fill: 'rgba(20,19,18,0.04)' }} />
                   <Bar
                     dataKey="pemasukan"
                     name="Pemasukan"
                     stackId="cash"
-                    fill="#C9A982"
+                    fill="#141312"
                     radius={[0, 0, 0, 0]}
                     maxBarSize={36}
                   />
@@ -490,18 +490,18 @@ export function AdminFinanceTab({
         </div>
 
         {/* Category Revenue Distribution */}
-        <div className="xl:col-span-4 border border-[#F5F5F5]/12 bg-[#141414] p-5 rounded-[2px] min-w-0 flex flex-col">
+        <div className="xl:col-span-4 border border-[#141312]/12 bg-[#FFFFFF] p-5 rounded-[2px] min-w-0 flex flex-col">
           <div className="mb-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#9A9893]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#5F5B54]">
               Distribusi Layanan
             </p>
-            <h3 className="mt-1 font-serif text-lg text-[#F5F5F5]">
+            <h3 className="mt-1 font-serif text-lg text-[#141312]">
               Per Sub-Brand &amp; Kategori
             </h3>
           </div>
 
           {categorySeries.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center py-8 text-xs text-[#9A9893]">
+            <div className="flex-1 flex items-center justify-center py-8 text-xs text-[#5F5B54]">
               Belum ada data kategori.
             </div>
           ) : (
@@ -516,23 +516,23 @@ export function AdminFinanceTab({
                 return (
                   <div key={item.category} className="space-y-1.5 min-w-0">
                     <div className="flex items-baseline justify-between gap-2 text-xs">
-                      <span className="truncate text-[#F5F5F5]">{item.category}</span>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#C9A982]">
+                      <span className="truncate text-[#141312]">{item.category}</span>
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#8C683D]">
                         {formatIdrCurrency(item.revenue)}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full bg-[#1F1F1F] rounded-[1px] overflow-hidden">
+                    <div className="h-1.5 w-full bg-[#F4F2ED] rounded-[1px] overflow-hidden">
                       <div
                         className="h-full bg-[#3A3A3A] relative transition-all duration-500"
                         style={{ width: `${contractPct}%` }}
                       >
                         <div
-                          className="h-full bg-[#C9A982] transition-all duration-500"
+                          className="h-full bg-[#8C683D] transition-all duration-500"
                           style={{ width: `${paidPct}%` }}
                         />
                       </div>
                     </div>
-                    <div className="flex items-center justify-between text-[10px] font-mono text-[#9A9893]">
+                    <div className="flex items-center justify-between text-[10px] font-mono text-[#5F5B54]">
                       <span>{item.clients} sesi</span>
                       <span>Total {formatCompactIdr(item.contractValue)}</span>
                     </div>
@@ -545,33 +545,33 @@ export function AdminFinanceTab({
       </div>
 
       {/* Client Financial Table */}
-      <div className="border border-[#F5F5F5]/12 bg-[#141414] rounded-[2px] min-w-0">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-5 border-b border-[#F5F5F5]/12">
+      <div className="border border-[#141312]/12 bg-[#FFFFFF] rounded-[2px] min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-5 border-b border-[#141312]/12">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#9A9893]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#5F5B54]">
               Daftar Pembayaran
             </p>
-            <h3 className="mt-0.5 font-serif text-lg text-[#F5F5F5]">
+            <h3 className="mt-0.5 font-serif text-lg text-[#141312]">
               {filteredRows.length} Transaksi Klien
             </h3>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#9A9893]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F5B54]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari klien atau paket"
-                className="w-full sm:w-56 border border-[#F5F5F5]/14 bg-[#0D0D0D] pl-8 pr-3 py-2 text-xs text-[#F5F5F5] placeholder:text-[#9A9893]/70 rounded-[2px] focus:border-[#C9A982] focus:outline-none"
+                className="w-full sm:w-56 border border-[#141312]/14 bg-[#F8F7F4] pl-8 pr-3 py-2 text-xs text-[#141312] placeholder:text-[#5F5B54]/70/70 rounded-[2px] focus:border-[#8C683D] focus:outline-none"
               />
             </div>
 
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as SimplePaymentFilter)}
-              className="border border-[#F5F5F5]/14 bg-[#0D0D0D] px-3 py-2 text-xs text-[#F5F5F5] rounded-[2px] focus:border-[#C9A982] focus:outline-none"
+              className="border border-[#141312]/14 bg-[#F8F7F4] px-3 py-2 text-xs text-[#141312] rounded-[2px] focus:border-[#8C683D] focus:outline-none"
             >
               {STATUS_FILTER_OPTIONS.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -585,7 +585,7 @@ export function AdminFinanceTab({
         <div className="overflow-x-auto dark-scroll">
           <table className="w-full min-w-[920px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-[#F5F5F5]/10 bg-[#101010] font-mono text-[10px] uppercase tracking-[0.15em] text-[#9A9893]">
+              <tr className="border-b border-[#141312]/10 bg-[#101010] font-mono text-[10px] uppercase tracking-[0.15em] text-[#5F5B54]">
                 <th className="px-4 py-3 font-normal">Tanggal</th>
                 <th className="px-3 py-3 font-normal">Jam</th>
                 <th className="px-3 py-3 font-normal">Klien</th>
@@ -598,10 +598,10 @@ export function AdminFinanceTab({
                 <th className="px-4 py-3 font-normal text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F5F5F5]/8">
+            <tbody className="divide-y divide-[#141312]/8">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-12 text-center text-xs text-[#9A9893]">
+                  <td colSpan={10} className="px-4 py-12 text-center text-xs text-[#5F5B54]">
                     Tidak ada data pembayaran sesuai filter.
                   </td>
                 </tr>
@@ -609,12 +609,12 @@ export function AdminFinanceTab({
                 filteredRows.map((row) => (
                   <tr
                     key={row.booking.id}
-                    className="hover:bg-[#1B1B1B]/70 transition-colors"
+                    className="hover:bg-[#F4F2ED]/70 transition-colors"
                   >
-                    <td className="px-4 py-3.5 whitespace-nowrap font-mono text-[11px] text-[#F5F5F5]">
+                    <td className="px-4 py-3.5 whitespace-nowrap font-mono text-[11px] text-[#141312]">
                       {formatIndonesianDate(row.date, false)}
                     </td>
-                    <td className="px-3 py-3.5 whitespace-nowrap font-mono text-[11px] text-[#9A9893]">
+                    <td className="px-3 py-3.5 whitespace-nowrap font-mono text-[11px] text-[#5F5B54]">
                       {row.time}
                     </td>
                     <td className="px-3 py-3.5 max-w-[200px]">
@@ -622,37 +622,37 @@ export function AdminFinanceTab({
                         <button
                           type="button"
                           onClick={() => onOpenBooking(row.booking)}
-                          className="text-left font-medium text-[#F5F5F5] hover:text-[#C9A982] transition-colors truncate block max-w-full"
+                          className="text-left font-medium text-[#141312] hover:text-[#8C683D] transition-colors truncate block max-w-full"
                         >
                           {row.clientName}
                         </button>
                       ) : (
-                        <span className="font-medium text-[#F5F5F5] truncate block">
+                        <span className="font-medium text-[#141312] truncate block">
                           {row.clientName}
                         </span>
                       )}
-                      <span className="font-mono text-[10px] text-[#9A9893]">
+                      <span className="font-mono text-[10px] text-[#5F5B54]">
                         {row.booking.booking_code}
                       </span>
                     </td>
                     <td className="px-3 py-3.5 max-w-[200px]">
-                      <span className="block truncate text-[#F5F5F5]/90">
+                      <span className="block truncate text-[#141312]/90">
                         {row.packageName}
                       </span>
-                      <span className="font-mono text-[10px] text-[#9A9893]">
+                      <span className="font-mono text-[10px] text-[#5F5B54]">
                         {row.category}
                       </span>
                     </td>
-                    <td className="px-3 py-3.5 text-right whitespace-nowrap font-mono tabular-nums text-[#F5F5F5]">
+                    <td className="px-3 py-3.5 text-right whitespace-nowrap font-mono tabular-nums text-[#141312]">
                       {formatIdrCurrency(row.totalPriceIdr)}
                     </td>
-                    <td className="px-3 py-3.5 text-right whitespace-nowrap font-mono tabular-nums text-[#C9A982]">
+                    <td className="px-3 py-3.5 text-right whitespace-nowrap font-mono tabular-nums text-[#8C683D]">
                       {formatIdrCurrency(row.paidAmountIdr)}
                     </td>
-                    <td className="px-3 py-3.5 text-right whitespace-nowrap font-mono tabular-nums text-[#9A9893]">
+                    <td className="px-3 py-3.5 text-right whitespace-nowrap font-mono tabular-nums text-[#5F5B54]">
                       {formatIdrCurrency(row.remainingAmountIdr)}
                     </td>
-                    <td className="px-3 py-3.5 whitespace-nowrap text-[11px] text-[#F5F5F5]/80">
+                    <td className="px-3 py-3.5 whitespace-nowrap text-[11px] text-[#141312]/80">
                       {row.paymentMethod}
                     </td>
                     <td className="px-3 py-3.5 whitespace-nowrap">
@@ -667,7 +667,7 @@ export function AdminFinanceTab({
                         <button
                           type="button"
                           onClick={() => openQuickEditor(row)}
-                          className="border border-[#F5F5F5]/16 px-2.5 py-1 text-[11px] text-[#F5F5F5] hover:border-[#C9A982] hover:text-[#C9A982] rounded-[2px] transition-colors"
+                          className="border border-[#141312]/16 px-2.5 py-1 text-[11px] text-[#141312] hover:border-[#8C683D] hover:text-[#8C683D] rounded-[2px] transition-colors"
                         >
                           Catat
                         </button>
@@ -675,7 +675,7 @@ export function AdminFinanceTab({
                           <button
                             type="button"
                             onClick={() => openQuickEditor(row, 'lunas')}
-                            className="border border-[#C9A982]/40 bg-[#C9A982]/12 px-2.5 py-1 text-[11px] text-[#E6CFAF] hover:bg-[#C9A982]/22 rounded-[2px] transition-colors"
+                            className="border border-[#8C683D]/40 bg-[#8C683D]/10 px-2.5 py-1 text-[11px] text-[#E6CFAF] hover:bg-[#8C683D]/22 rounded-[2px] transition-colors"
                           >
                             Lunasi
                           </button>
@@ -697,7 +697,7 @@ export function AdminFinanceTab({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#141312]/50 p-4 backdrop-blur-xs"
             onClick={() => setEditingRow(null)}
           >
             <motion.div
@@ -706,24 +706,24 @@ export function AdminFinanceTab({
               exit={{ opacity: 0, y: 8, scale: 0.98 }}
               transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md border border-[#F5F5F5]/16 bg-[#141414] p-6 rounded-[2px] shadow-2xl"
+              className="w-full max-w-md border border-[#141312]/16 bg-[#FFFFFF] p-6 rounded-[2px] shadow-2xl"
             >
-              <div className="flex items-start justify-between gap-3 border-b border-[#F5F5F5]/10 pb-4">
+              <div className="flex items-start justify-between gap-3 border-b border-[#141312]/10 pb-4">
                 <div className="min-w-0">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#C9A982]">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8C683D]">
                     Update Pembayaran
                   </p>
-                  <h4 className="mt-1 font-serif text-xl text-[#F5F5F5] truncate">
+                  <h4 className="mt-1 font-serif text-xl text-[#141312] truncate">
                     {editingRow.clientName}
                   </h4>
-                  <p className="text-[11px] text-[#9A9893] truncate">
+                  <p className="text-[11px] text-[#5F5B54] truncate">
                     {editingRow.packageName} · {formatIdrCurrency(editingRow.totalPriceIdr)}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setEditingRow(null)}
-                  className="text-[#9A9893] hover:text-[#F5F5F5] p-1"
+                  className="text-[#5F5B54] hover:text-[#141312] p-1"
                   aria-label="Tutup"
                 >
                   <X className="h-4 w-4" />
@@ -733,7 +733,7 @@ export function AdminFinanceTab({
               <div className="mt-5 space-y-4">
                 {/* Status picker */}
                 <div>
-                  <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#9A9893] mb-2">
+                  <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#5F5B54] mb-2">
                     Status Pembayaran
                   </label>
                   <div className="grid grid-cols-3 gap-2">
@@ -762,8 +762,8 @@ export function AdminFinanceTab({
                         }}
                         className={`border py-2 text-xs rounded-[2px] transition-colors ${
                           editStatus === st.id
-                            ? 'border-[#C9A982] bg-[#C9A982]/16 text-[#F5F5F5]'
-                            : 'border-[#F5F5F5]/14 bg-[#0D0D0D] text-[#9A9893] hover:text-[#F5F5F5]'
+                            ? 'border-[#8C683D] bg-[#8C683D]/16 text-[#141312]'
+                            : 'border-[#141312]/14 bg-[#F8F7F4] text-[#5F5B54] hover:text-[#141312]'
                         }`}
                       >
                         {st.label}
@@ -774,7 +774,7 @@ export function AdminFinanceTab({
 
                 {/* Method */}
                 <div>
-                  <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#9A9893] mb-2">
+                  <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#5F5B54] mb-2">
                     Metode Pembayaran
                   </label>
                   <div className="grid grid-cols-3 gap-2">
@@ -785,8 +785,8 @@ export function AdminFinanceTab({
                         onClick={() => setEditMethod(method)}
                         className={`flex items-center justify-center gap-1.5 border py-2 text-[11px] rounded-[2px] transition-colors ${
                           editMethod === method
-                            ? 'border-[#F5F5F5] bg-[#F5F5F5] text-[#0D0D0D] font-medium'
-                            : 'border-[#F5F5F5]/14 bg-[#0D0D0D] text-[#9A9893] hover:text-[#F5F5F5]'
+                            ? 'border-[#141312] bg-[#141312] text-[#FFFFFF] font-medium'
+                            : 'border-[#141312]/14 bg-[#F8F7F4] text-[#5F5B54] hover:text-[#141312]'
                         }`}
                       >
                         <CreditCard className="h-3 w-3" />
@@ -800,7 +800,7 @@ export function AdminFinanceTab({
                 {editStatus === 'dp_masuk' && (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#9A9893]">
+                      <label className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#5F5B54]">
                         Nominal Masuk (IDR)
                       </label>
                       <button
@@ -808,7 +808,7 @@ export function AdminFinanceTab({
                         onClick={() =>
                           setEditAmount(String(Math.round(editingRow.totalPriceIdr * 0.3)))
                         }
-                        className="font-mono text-[10px] text-[#C9A982] hover:underline"
+                        className="font-mono text-[10px] text-[#8C683D] hover:underline"
                       >
                         Min 30% ({formatIdrCurrency(Math.round(editingRow.totalPriceIdr * 0.3))})
                       </button>
@@ -819,13 +819,13 @@ export function AdminFinanceTab({
                       max={editingRow.totalPriceIdr || undefined}
                       value={editAmount}
                       onChange={(e) => setEditAmount(e.target.value)}
-                      className="w-full border border-[#F5F5F5]/16 bg-[#0D0D0D] px-3 py-2.5 font-mono text-sm text-[#F5F5F5] rounded-[2px] focus:border-[#C9A982] focus:outline-none"
+                      className="w-full border border-[#141312]/16 bg-[#F8F7F4] px-3 py-2.5 font-mono text-sm text-[#141312] rounded-[2px] focus:border-[#8C683D] focus:outline-none"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#9A9893] mb-1.5">
+                  <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#5F5B54] mb-1.5">
                     Catatan Singkat (Opsional)
                   </label>
                   <input
@@ -833,14 +833,14 @@ export function AdminFinanceTab({
                     value={editNote}
                     onChange={(e) => setEditNote(e.target.value)}
                     placeholder="Contoh: Transfer masuk tahap 2"
-                    className="w-full border border-[#F5F5F5]/16 bg-[#0D0D0D] px-3 py-2 text-xs text-[#F5F5F5] placeholder:text-[#9A9893]/60 rounded-[2px] focus:border-[#C9A982] focus:outline-none"
+                    className="w-full border border-[#141312]/16 bg-[#F8F7F4] px-3 py-2 text-xs text-[#141312] placeholder:text-[#5F5B54]/70/60 rounded-[2px] focus:border-[#8C683D] focus:outline-none"
                   />
                 </div>
 
                 {/* History Preview */}
                 {editingRow.history.length > 0 && (
-                  <div className="border-t border-[#F5F5F5]/10 pt-3">
-                    <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#9A9893] mb-2">
+                  <div className="border-t border-[#141312]/10 pt-3">
+                    <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#5F5B54] mb-2">
                       <History className="h-3 w-3" />
                       Riwayat Pembayaran
                     </p>
@@ -848,12 +848,12 @@ export function AdminFinanceTab({
                       {editingRow.history.map((h, i) => (
                         <div
                           key={i}
-                          className="flex items-center justify-between text-[11px] text-[#9A9893]"
+                          className="flex items-center justify-between text-[11px] text-[#5F5B54]"
                         >
                           <span className="truncate">
                             {h.method} · {h.note || 'Pembayaran'}
                           </span>
-                          <span className="font-mono tabular-nums text-[#F5F5F5] shrink-0 ml-2">
+                          <span className="font-mono tabular-nums text-[#141312] shrink-0 ml-2">
                             {formatIdrCurrency(h.amount_idr)}
                           </span>
                         </div>
@@ -867,7 +867,7 @@ export function AdminFinanceTab({
                 <button
                   type="button"
                   onClick={() => setEditingRow(null)}
-                  className="border border-[#F5F5F5]/16 px-4 py-2 text-xs text-[#9A9893] hover:text-[#F5F5F5] rounded-[2px]"
+                  className="border border-[#141312]/16 px-4 py-2 text-xs text-[#5F5B54] hover:text-[#141312] rounded-[2px]"
                 >
                   Batal
                 </button>
@@ -875,7 +875,7 @@ export function AdminFinanceTab({
                   type="button"
                   disabled={savingId === editingRow.booking.id}
                   onClick={handleSaveQuickPayment}
-                  className="inline-flex items-center gap-1.5 bg-[#F5F5F5] px-4 py-2 text-xs font-medium text-[#0D0D0D] hover:bg-[#C9A982] transition-colors rounded-[2px] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 bg-[#141312] px-4 py-2 text-xs font-medium text-[#FFFFFF] hover:bg-[#8C683D] transition-colors rounded-[2px] disabled:opacity-50"
                 >
                   <Check className="h-3.5 w-3.5" />
                   <span>{savingId === editingRow.booking.id ? 'Menyimpan...' : 'Simpan'}</span>

@@ -2,7 +2,12 @@ import { motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import type { SiteSettings } from '../types/studio';
 import { EditorialImage } from './EditorialImage';
-import { EDITORIAL_EASE, Reveal } from './MotionPrimitives';
+import {
+  EDITORIAL_EASE,
+  ImageCurtainReveal,
+  MaskedTextReveal,
+  Reveal,
+} from './MotionPrimitives';
 
 interface EditorialHeroProps {
   settings: SiteSettings;
@@ -10,19 +15,36 @@ interface EditorialHeroProps {
   onSecondaryAction: () => void;
 }
 
-function renderHeadlineWithAccent(headline: string, accentWord: string) {
+function cleanHeroHeadline(headline: string): string {
+  const stripped = headline
+    .replace(/\s*[—–-]\s*jujur,\s*intim,\s*dan\s*abadi\.?\s*/gi, '')
+    .trim();
+  if (!stripped) return headline;
+  return /[.!?]$/.test(stripped) ? stripped : `${stripped}.`;
+}
+
+function cleanHeroEyebrow(eyebrow: string): string {
+  return eyebrow.replace(/batusangkar\s*(?:&|dan)\s*destinasi/gi, 'SUMATRA BARAT');
+}
+
+function renderHeadlineWithAccent(
+  headline: string,
+  accentWord: string,
+  accentClassName = 'italic font-normal text-[#8C683D]'
+) {
+  const displayHeadline = cleanHeroHeadline(headline);
   const cleanAccent = accentWord.trim();
-  if (!cleanAccent) return headline;
-  const index = headline.toLowerCase().indexOf(cleanAccent.toLowerCase());
-  if (index === -1) return headline;
-  const before = headline.slice(0, index);
-  const matched = headline.slice(index, index + cleanAccent.length);
-  const after = headline.slice(index + cleanAccent.length);
+  if (!cleanAccent) return displayHeadline;
+  const index = displayHeadline.toLowerCase().indexOf(cleanAccent.toLowerCase());
+  if (index === -1) return displayHeadline;
+  const before = displayHeadline.slice(0, index);
+  const matched = displayHeadline.slice(index, index + cleanAccent.length);
+  const after = displayHeadline.slice(index + cleanAccent.length);
 
   return (
     <>
       {before}
-      <span className="italic font-normal text-[#C9A982]">{matched}</span>
+      <span className={accentClassName}>{matched}</span>
       {after}
     </>
   );
@@ -37,55 +59,64 @@ export function EditorialHero({
 
   if (preset === 'cover') {
     return (
-      <section aria-label="Sorotan studio" className="relative overflow-hidden border-b border-[#F5F5F5]/10 bg-[#0D0D0D]">
-        <div className="relative min-h-[480px] sm:min-h-[540px] lg:min-h-[600px] w-full">
-          <EditorialImage
-            src={settings.hero_image_main}
-            alt="Karya editorial pilihan noetic.visual"
-            className="absolute inset-0 h-full w-full object-cover object-[center_28%] opacity-75 sm:opacity-90"
-            aspectClassName="h-full"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#0D0D0D]/95 via-[#0D0D0D]/72 to-[#0D0D0D]/20"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D] via-[#0D0D0D]/75 to-[#0D0D0D]/30 sm:via-[#0D0D0D]/25"
-          />
-          <div className="relative z-10 mx-auto flex min-h-[480px] sm:min-h-[540px] lg:min-h-[600px] max-w-[1240px] flex-col justify-end px-5 py-12 md:px-8 md:py-16">
-            <div className="max-w-2xl">
-              <Reveal delay={0.04}>
-                <p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#C9A982]">
-                  {settings.hero_eyebrow}
+      <section aria-label="Sorotan studio" className="relative overflow-hidden bg-[#FFFFFF]">
+        <div className="mx-auto max-w-[1240px] px-5 pt-10 pb-12 md:px-8 md:pt-14 md:pb-16">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
+            <div className="relative z-10 lg:col-span-7 lg:pr-6">
+              <Reveal delay={0.04} y={10}>
+                <p className="font-mono text-[10px] sm:text-[11px] tracking-[0.2em] uppercase text-[#8C683D]">
+                  {cleanHeroEyebrow(settings.hero_eyebrow)}
                 </p>
               </Reveal>
-              <Reveal delay={0.1}>
-                <h1 className="mt-4 font-editorial text-4xl leading-[1.05] font-normal text-[#F5F5F5] text-balance sm:text-5xl lg:text-6xl">
+              <MaskedTextReveal delay={0.1} className="mt-4">
+                <h1 className="font-editorial text-[2.6rem] leading-[1.04] font-normal text-[#141312] text-balance sm:text-6xl lg:text-[4.35rem]">
                   {renderHeadlineWithAccent(settings.hero_headline, settings.hero_accent_word)}
                 </h1>
-              </Reveal>
-              <Reveal delay={0.16}>
+              </MaskedTextReveal>
+              <Reveal delay={0.18} y={12}>
                 <div className="mt-8 flex flex-wrap items-center gap-3">
                   <motion.button
                     type="button"
+                    whileHover={{ y: -1 }}
                     whileTap={{ scale: 0.97 }}
+                    transition={{ duration: 0.18, ease: EDITORIAL_EASE }}
                     onClick={onPrimaryAction}
-                    className="inline-flex items-center gap-2 bg-[#F5F5F5] px-6 py-3 text-xs font-medium text-[#0D0D0D] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#C9A982] cursor-pointer"
+                    className="group inline-flex items-center gap-2 bg-[#141312] px-6 py-3.5 text-xs font-medium text-[#FFFFFF] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#8C683D] cursor-pointer"
                   >
                     <span>{settings.hero_primary_cta}</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </motion.button>
                   <motion.button
                     type="button"
+                    whileHover={{ y: -1 }}
                     whileTap={{ scale: 0.97 }}
+                    transition={{ duration: 0.18, ease: EDITORIAL_EASE }}
                     onClick={onSecondaryAction}
-                    className="border border-[#F5F5F5]/28 bg-[#0D0D0D]/40 px-6 py-3 text-xs font-medium text-[#F5F5F5] rounded-[2px] whitespace-nowrap transition-colors hover:border-[#F5F5F5] hover:bg-[#F5F5F5]/10 cursor-pointer"
+                    className="border border-[#141312]/20 bg-transparent px-6 py-3.5 text-xs font-medium text-[#141312] rounded-[2px] whitespace-nowrap transition-colors hover:border-[#141312] hover:bg-[#F8F7F4] cursor-pointer"
                   >
                     {settings.hero_secondary_cta}
                   </motion.button>
                 </div>
               </Reveal>
+              <Reveal delay={0.26} y={8}>
+                <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#141312]/10 pt-5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#5F5B54]">
+                  <span>storynv</span>
+                </div>
+              </Reveal>
+            </div>
+
+            <div className="flex items-center justify-center -my-3 sm:my-0 lg:col-span-5">
+              <ImageCurtainReveal
+                delay={0.12}
+                className="relative flex w-full max-w-[270px] sm:max-w-[340px] lg:max-w-[430px] items-center justify-center select-none overflow-hidden"
+              >
+                <img
+                  src={settings.hero_image_main}
+                  alt="Lambang studio noetic.visual"
+                  referrerPolicy="no-referrer"
+                  className="hero-monogram-blend aspect-square w-full scale-[1.4] object-contain pointer-events-none"
+                />
+              </ImageCurtainReveal>
             </div>
           </div>
         </div>
@@ -95,36 +126,38 @@ export function EditorialHero({
 
   if (preset === 'trio') {
     return (
-      <section aria-label="Sorotan triptych studio" className="border-b border-[#F5F5F5]/10 bg-[#0D0D0D]">
-        <div className="mx-auto max-w-[1240px] px-5 py-12 md:px-8 md:py-16">
+      <section aria-label="Sorotan triptych studio" className="bg-[#FFFFFF]">
+        <div className="mx-auto max-w-[1240px] px-5 pt-10 pb-12 md:px-8 md:pt-14 md:pb-16">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-8">
-              <Reveal delay={0.04}>
-                <p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#C9A982]">
-                  {settings.hero_eyebrow}
+              <Reveal delay={0.04} y={10}>
+                <p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#8C683D]">
+                  {cleanHeroEyebrow(settings.hero_eyebrow)}
                 </p>
               </Reveal>
-              <Reveal delay={0.1}>
-                <h1 className="mt-3 font-editorial text-4xl leading-[1.06] font-normal text-[#F5F5F5] text-balance sm:text-5xl lg:text-[3.6rem]">
+              <MaskedTextReveal delay={0.1} className="mt-3">
+                <h1 className="font-editorial text-4xl leading-[1.06] font-normal text-[#141312] text-balance sm:text-5xl lg:text-[3.6rem]">
                   {renderHeadlineWithAccent(settings.hero_headline, settings.hero_accent_word)}
                 </h1>
-              </Reveal>
+              </MaskedTextReveal>
             </div>
-            <Reveal delay={0.16} className="lg:col-span-4 flex flex-wrap items-center lg:justify-end gap-3">
+            <Reveal delay={0.18} className="lg:col-span-4 flex flex-wrap items-center lg:justify-end gap-3">
               <motion.button
                 type="button"
+                whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={onPrimaryAction}
-                className="inline-flex items-center gap-2 bg-[#F5F5F5] px-5 py-3 text-xs font-medium text-[#0D0D0D] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#C9A982] cursor-pointer"
+                className="group inline-flex items-center gap-2 bg-[#141312] px-5 py-3 text-xs font-medium text-[#FFFFFF] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#8C683D] cursor-pointer"
               >
                 <span>{settings.hero_primary_cta}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
               </motion.button>
               <motion.button
                 type="button"
+                whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={onSecondaryAction}
-                className="border border-[#F5F5F5]/22 px-5 py-3 text-xs font-medium text-[#F5F5F5] rounded-[2px] whitespace-nowrap transition-colors hover:border-[#F5F5F5] cursor-pointer"
+                className="border border-[#141312]/20 bg-[#FFFFFF] px-5 py-3 text-xs font-medium text-[#141312] rounded-[2px] whitespace-nowrap transition-colors hover:border-[#141312] cursor-pointer"
               >
                 {settings.hero_secondary_cta}
               </motion.button>
@@ -134,20 +167,20 @@ export function EditorialHero({
           <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-12">
             {[
               { src: settings.hero_image_main, alt: 'Bingkai utama dokumenter', span: 'md:col-span-5', delay: 0.1 },
-              { src: settings.hero_image_secondary, alt: 'Detail visual studio', span: 'md:col-span-4', delay: 0.16 },
-              { src: settings.hero_image_tertiary, alt: 'Potret editorial klien', span: 'md:col-span-3', delay: 0.22 },
+              { src: settings.hero_image_secondary, alt: 'Detail visual studio', span: 'md:col-span-4', delay: 0.18 },
+              { src: settings.hero_image_tertiary, alt: 'Potret editorial klien', span: 'md:col-span-3', delay: 0.26 },
             ].map((img, i) => (
               <motion.div
                 key={i}
-                initial={{ opacity: 0, y: 14 }}
+                initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: img.delay, ease: EDITORIAL_EASE }}
-                className={`${img.span} border border-[#F5F5F5]/12 bg-[#141414] overflow-hidden rounded-[2px]`}
+                transition={{ duration: 0.56, delay: img.delay, ease: EDITORIAL_EASE }}
+                className={`${img.span} border border-[#141312]/10 bg-[#F4F2ED] overflow-hidden rounded-[4px]`}
               >
                 <EditorialImage
                   src={img.src}
                   alt={img.alt}
-                  className="h-[300px] md:h-[420px] transition-transform duration-700 hover:scale-[1.03]"
+                  className="h-[290px] md:h-[400px] transition-transform duration-700 hover:scale-[1.035]"
                 />
               </motion.div>
             ))}
@@ -158,42 +191,44 @@ export function EditorialHero({
   }
 
   return (
-    <section aria-label="Sorotan utama studio" className="border-b border-[#F5F5F5]/10 bg-[#0D0D0D]">
-      <div className="mx-auto max-w-[1240px] px-5 py-12 md:px-8 md:py-18">
+    <section aria-label="Sorotan utama studio" className="bg-[#FFFFFF]">
+      <div className="mx-auto max-w-[1240px] px-5 py-10 md:px-8 md:py-16">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
-          <div className="flex flex-col justify-between lg:col-span-6 lg:pr-6">
+          <div className="flex flex-col justify-between lg:col-span-6 lg:pr-8">
             <div>
-              <Reveal delay={0.04}>
-                <p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#C9A982]">
-                  {settings.hero_eyebrow}
+              <Reveal delay={0.04} y={10}>
+                <p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#8C683D]">
+                  {cleanHeroEyebrow(settings.hero_eyebrow)}
                 </p>
               </Reveal>
-              <Reveal delay={0.1}>
-                <h1 className="mt-4 font-editorial text-4xl leading-[1.05] font-normal text-[#F5F5F5] text-balance sm:text-5xl lg:text-[3.75rem]">
+              <MaskedTextReveal delay={0.1} className="mt-4">
+                <h1 className="font-editorial text-4xl leading-[1.05] font-normal text-[#141312] text-balance sm:text-5xl lg:text-[3.8rem]">
                   {renderHeadlineWithAccent(settings.hero_headline, settings.hero_accent_word)}
                 </h1>
-              </Reveal>
-              <Reveal delay={0.16}>
-                <p className="mt-5 max-w-md text-sm leading-relaxed text-[#9A9893]">
+              </MaskedTextReveal>
+              <Reveal delay={0.18} y={12}>
+                <p className="mt-5 max-w-md text-sm leading-relaxed text-[#5F5B54]">
                   {settings.hero_subheadline}
                 </p>
               </Reveal>
-              <Reveal delay={0.22}>
+              <Reveal delay={0.24} y={12}>
                 <div className="mt-8 flex flex-wrap items-center gap-3">
                   <motion.button
                     type="button"
+                    whileHover={{ y: -1 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={onPrimaryAction}
-                    className="inline-flex items-center gap-2 bg-[#F5F5F5] px-6 py-3.5 text-xs font-medium text-[#0D0D0D] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#C9A982] cursor-pointer"
+                    className="group inline-flex items-center gap-2 bg-[#141312] px-6 py-3.5 text-xs font-medium text-[#FFFFFF] rounded-[2px] whitespace-nowrap transition-colors hover:bg-[#8C683D] cursor-pointer"
                   >
                     <span>{settings.hero_primary_cta}</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </motion.button>
                   <motion.button
                     type="button"
+                    whileHover={{ y: -1 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={onSecondaryAction}
-                    className="border border-[#F5F5F5]/22 px-6 py-3.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] whitespace-nowrap transition-colors hover:border-[#F5F5F5] hover:bg-[#141414] cursor-pointer"
+                    className="border border-[#141312]/22 px-6 py-3.5 text-xs font-medium text-[#141312] rounded-[2px] whitespace-nowrap transition-colors hover:border-[#141312] hover:bg-[#F8F7F4] cursor-pointer"
                   >
                     {settings.hero_secondary_cta}
                   </motion.button>
@@ -201,31 +236,24 @@ export function EditorialHero({
               </Reveal>
             </div>
 
-            <Reveal delay={0.28}>
-              <div className="mt-10 flex items-center gap-6 border-t border-[#F5F5F5]/10 pt-5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#9A9893]">
+            <Reveal delay={0.3}>
+              <div className="mt-10 flex items-center gap-5 border-t border-[#141312]/10 pt-5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#5F5B54]">
                 <span>storynv</span>
-                <span className="h-1 w-1 rounded-full bg-[#C9A982]" aria-hidden="true" />
-                <span>nv.grads</span>
-                <span className="h-1 w-1 rounded-full bg-[#F5F5F5]/25" aria-hidden="true" />
-                <span>DP Min 30%</span>
               </div>
             </Reveal>
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.52, delay: 0.08, ease: EDITORIAL_EASE }}
-            className="lg:col-span-6"
-          >
-            <div className="overflow-hidden border border-[#F5F5F5]/12 bg-[#141414] rounded-[2px]">
-              <EditorialImage
-                src={settings.hero_image_main}
-                alt="Fotografi editorial oleh noetic.visual"
-                className="h-[380px] sm:h-[460px] lg:h-[560px] transition-transform duration-700 hover:scale-[1.02]"
-              />
+          <div className="lg:col-span-6">
+            <div className="overflow-hidden border border-[#141312]/10 bg-[#F4F2ED] rounded-[4px] shadow-[0_24px_56px_-36px_rgba(20,19,18,0.28)]">
+              <ImageCurtainReveal delay={0.12}>
+                <EditorialImage
+                  src={settings.hero_image_main}
+                  alt="Fotografi editorial oleh noetic.visual"
+                  className="h-[360px] sm:h-[440px] lg:h-[520px] transition-transform duration-700 hover:scale-[1.03]"
+                />
+              </ImageCurtainReveal>
             </div>
-          </motion.div>
+          </div>
         </div>
       </div>
     </section>

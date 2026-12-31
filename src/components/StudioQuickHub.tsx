@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { ArrowUpRight, Images, BookOpen, CalendarClock, FolderCheck } from 'lucide-react';
 import type { AppRoute } from '../types/studio';
-import { EDITORIAL_EASE, ScrollReveal } from './MotionPrimitives';
+import { EDITORIAL_EASE, StaggerGroup, StaggerItem } from './MotionPrimitives';
 
 interface StudioQuickHubProps {
   onNavigate: (route: AppRoute) => void;
@@ -18,13 +18,13 @@ const HUB_ITEMS: Array<{
   {
     number: '01',
     title: 'Portofolio',
-    subtitle: 'Album terkurasi storynv & nv.grads',
+    subtitle: 'Album terkurasi storynv',
     icon: Images,
     target: 'portfolio',
   },
   {
     number: '02',
-    title: 'Pricelist Canva',
+    title: 'Pricelist',
     subtitle: 'Daftar paket & durasi resmi',
     icon: BookOpen,
     target: 'pricelist',
@@ -47,17 +47,19 @@ const HUB_ITEMS: Array<{
 
 export function StudioQuickHub({ onNavigate, onJumpToCalendar }: StudioQuickHubProps) {
   return (
-    <section aria-label="Akses cepat studio" className="border-b border-[#F5F5F5]/10 bg-[#0D0D0D]">
-      <div className="mx-auto max-w-[1240px] px-5 py-10 md:px-8">
-        <ScrollReveal>
-          <div className="grid grid-cols-1 gap-px bg-[#F5F5F5]/10 border border-[#F5F5F5]/10 sm:grid-cols-2 lg:grid-cols-4 rounded-[2px] overflow-hidden">
-            {HUB_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
+    <section aria-label="Akses cepat studio" className="bg-[#FFFFFF]">
+      <div className="mx-auto max-w-[1240px] px-5 pt-2 pb-14 md:px-8 md:pb-16">
+        <StaggerGroup
+          stagger={0.07}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          {HUB_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <StaggerItem key={item.number} className="min-w-0">
                 <motion.button
-                  key={item.number}
                   type="button"
-                  whileTap={{ scale: 0.99 }}
+                  whileTap={{ scale: 0.985 }}
                   transition={{ duration: 0.16, ease: EDITORIAL_EASE }}
                   onClick={() => {
                     if (item.target === 'calendar') {
@@ -66,29 +68,31 @@ export function StudioQuickHub({ onNavigate, onJumpToCalendar }: StudioQuickHubP
                       onNavigate(item.target);
                     }
                   }}
-                  className="group flex flex-col justify-between bg-[#141414] p-6 text-left transition-colors duration-200 hover:bg-[#1B1B1B] cursor-pointer min-w-0"
+                  className="group editorial-card-hover flex h-full w-full flex-col justify-between border border-[#141312]/10 bg-[#F8F7F4] p-6 text-left rounded-[4px] hover:border-[#8C683D]/45 hover:bg-[#FFFFFF] cursor-pointer min-w-0"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#C9A982]">
+                    <span className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#8C683D]">
                       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                       {item.number}
                     </span>
                     <ArrowUpRight
-                      className="h-4 w-4 text-[#9A9893] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#F5F5F5]"
+                      className="h-4 w-4 text-[#5F5B54] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#141312]"
                       aria-hidden="true"
                     />
                   </div>
-                  <div className="mt-7">
-                    <h2 className="font-editorial text-2xl font-normal text-[#F5F5F5]">
+                  <div className="mt-8">
+                    <h2 className="font-editorial text-[1.6rem] leading-tight font-normal text-[#141312]">
                       {item.title}
                     </h2>
-                    <p className="mt-1 text-xs text-[#9A9893]">{item.subtitle}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#5F5B54]">
+                      {item.subtitle}
+                    </p>
                   </div>
                 </motion.button>
-              );
-            })}
-          </div>
-        </ScrollReveal>
+              </StaggerItem>
+            );
+          })}
+        </StaggerGroup>
       </div>
     </section>
   );

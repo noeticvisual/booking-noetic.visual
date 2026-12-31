@@ -480,38 +480,38 @@ export function AdminDashboardView({
   const blockedCount = bookings.filter((b) => b.status === 'blocked').length;
 
   return (
-    <div className="min-h-screen bg-[#0D0D0D] text-[#F5F5F5]">
+    <div className="min-h-screen bg-[#F8F7F4] text-[#141312]">
       {/* Workspace Top Bar */}
-      <header className="border-b border-[#F5F5F5]/12 bg-[#141414]">
+      <header className="border-b border-[#141312]/12 bg-[#FFFFFF]">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-5 py-4 md:px-8">
           <div className="flex items-center gap-3 text-sm">
-            <span className="font-editorial text-xl font-medium text-[#F5F5F5]">
+            <span className="font-editorial text-xl font-medium text-[#141312]">
               {settings.vendor_name}
             </span>
-            <span className="text-[#9A9893]" aria-hidden="true">
+            <span className="text-[#5F5B54]" aria-hidden="true">
               /
             </span>
-            <span className="font-medium text-[#F5F5F5]">Panel Studio</span>
-            <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.14em] text-[#C9A982]">
+            <span className="font-medium text-[#141312]">Panel Studio</span>
+            <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.14em] text-[#8C683D]">
               {isSupabaseConfigured() ? 'Supabase' : 'Lokal'}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="hidden md:inline text-xs text-[#9A9893] mr-1">{adminEmail}</span>
+            <span className="hidden md:inline text-xs text-[#5F5B54] mr-1">{adminEmail}</span>
             <button
               type="button"
               onClick={() => handleCopyLink(clientUrl, 'Link khusus Client')}
-              className="inline-flex items-center gap-1.5 border border-[#F5F5F5]/16 bg-[#0D0D0D] px-3 py-2 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:border-[#C9A982] cursor-pointer"
+              className="inline-flex items-center gap-1.5 border border-[#141312]/16 bg-[#F8F7F4] px-3 py-2 text-xs font-medium text-[#141312] rounded-[2px] hover:border-[#8C683D] cursor-pointer"
             >
-              <Copy className="h-3.5 w-3.5 text-[#C9A982]" aria-hidden="true" />
+              <Copy className="h-3.5 w-3.5 text-[#8C683D]" aria-hidden="true" />
               <span>Salin Link</span>
             </button>
             <a
               href="/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 border border-[#F5F5F5]/16 px-3 py-2 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:border-[#C9A982]"
+              className="inline-flex items-center gap-1.5 border border-[#141312]/16 px-3 py-2 text-xs font-medium text-[#141312] rounded-[2px] hover:border-[#8C683D]"
             >
               <span>Web Klien</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -519,7 +519,7 @@ export function AdminDashboardView({
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex items-center gap-1.5 bg-[#F5F5F5] px-3.5 py-2 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-[#141312] px-3.5 py-2 text-xs font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#8C683D] transition-colors cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Keluar</span>
@@ -555,11 +555,11 @@ export function AdminDashboardView({
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex items-center gap-1.5 border-b-2 py-3 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
-                      ? 'border-[#C9A982] text-[#F5F5F5]'
-                      : 'border-transparent text-[#9A9893] hover:text-[#F5F5F5]'
+                      ? 'border-[#8C683D] text-[#141312]'
+                      : 'border-transparent text-[#5F5B54] hover:text-[#141312]'
                   }`}
                 >
-                  {tab.id === 'finance' && <Wallet className="h-3.5 w-3.5 text-[#C9A982]" />}
+                  {tab.id === 'finance' && <Wallet className="h-3.5 w-3.5 text-[#8C683D]" />}
                   <span>{tab.label}</span>
                 </button>
               );
@@ -574,8 +574,8 @@ export function AdminDashboardView({
             role="status"
             className={`mb-6 flex items-center justify-between gap-4 border px-4 py-3 text-xs ${
               feedback.type === 'success'
-                ? 'border-[#C9A982]/35 bg-[#141414] text-[#F5F5F5]'
-                : 'border-rose-400/35 bg-rose-500/12 text-rose-200'
+                ? 'border-[#8C683D]/35 bg-[#FFFFFF] text-[#141312]'
+                : 'border-rose-300 bg-rose-50 text-rose-800'
             }`}
           >
             <span>{feedback.text}</span>
@@ -592,28 +592,28 @@ export function AdminDashboardView({
         {/* Prominent Separated Studio Links Card (Always accessible to Admin, never on Client pages) */}
         <section
           aria-label="Tautan resmi client dan admin"
-          className="mb-6 border border-[#F5F5F5]/12 bg-[#141414] p-5"
+          className="mb-6 border border-[#141312]/12 bg-[#FFFFFF] p-5"
         >
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#C9A982]">
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#8C683D]">
                 Tautan Resmi Terpisah · Otomatis Mengikuti Domain Deploy
               </p>
-              <p className="mt-1 text-xs text-[#9A9893]">
+              <p className="mt-1 text-xs text-[#5F5B54]">
                 Bagikan hanya <strong>Link Khusus Client</strong> ke calon klien (tanpa akses admin).
                 Simpan <strong>Link Khusus Admin</strong> untuk pengelolaan studio.
               </p>
             </div>
             {!isSupabaseConfigured() && (
-              <span className="border border-[#C9A982]/35 bg-[#1B1B1B] px-2.5 py-1 text-[11px] font-medium text-[#9A9893]">
+              <span className="border border-[#8C683D]/35 bg-[#F4F2ED] px-2.5 py-1 text-[11px] font-medium text-[#5F5B54]">
                 Mode Lokal (Belum Sinkron Antar Perangkat)
               </span>
             )}
           </div>
 
           {isPreviewHost && (
-            <div className="mt-3 flex items-start gap-2 border border-[#C9A982]/45 bg-[#1B1B1B] px-3.5 py-2.5 text-xs text-[#F5F5F5]">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C9A982]" />
+            <div className="mt-3 flex items-start gap-2 border border-[#8C683D]/45 bg-[#F4F2ED] px-3.5 py-2.5 text-xs text-[#141312]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#8C683D]" />
               <span>
                 Anda sedang membuka URL Preview Vercel. Jangan kirim URL Preview ke klien karena
                 Vercel mewajibkan login Vercel—buka domain produksi utama Anda dan pastikan Vercel
@@ -623,12 +623,12 @@ export function AdminDashboardView({
           )}
 
           <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <div className="flex flex-wrap items-center justify-between gap-3 border border-[#F5F5F5]/10 bg-[#0D0D0D] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-[#141312]/10 bg-[#F8F7F4] px-4 py-3">
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-[#C9A982]">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#8C683D]">
                   Link Khusus Client (Publik)
                 </p>
-                <p className="tabular-nums-mono mt-0.5 truncate text-xs text-[#F5F5F5]">
+                <p className="tabular-nums-mono mt-0.5 truncate text-xs text-[#141312]">
                   {clientUrl}
                 </p>
               </div>
@@ -636,7 +636,7 @@ export function AdminDashboardView({
                 <button
                   type="button"
                   onClick={() => handleCopyLink(clientUrl, 'Link khusus Client')}
-                  className="inline-flex items-center gap-1.5 bg-[#F5F5F5] px-3 py-1.5 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 bg-[#141312] px-3 py-1.5 text-xs font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#8C683D] cursor-pointer"
                 >
                   <Copy className="h-3 w-3" aria-hidden="true" />
                   <span>Salin</span>
@@ -647,26 +647,26 @@ export function AdminDashboardView({
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="border border-[#F5F5F5]/15 px-2.5 py-1.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B]"
+                  className="border border-[#141312]/15 px-2.5 py-1.5 text-xs font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED]"
                 >
                   Bagikan WA
                 </a>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border border-[#F5F5F5]/10 bg-[#0D0D0D] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-[#141312]/10 bg-[#F8F7F4] px-4 py-3">
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-[#9A9893]">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#5F5B54]">
                   Link Khusus Admin (Privat)
                 </p>
-                <p className="tabular-nums-mono mt-0.5 truncate text-xs text-[#F5F5F5]">
+                <p className="tabular-nums-mono mt-0.5 truncate text-xs text-[#141312]">
                   {adminUrl}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => handleCopyLink(adminUrl, 'Link khusus Admin')}
-                className="inline-flex items-center gap-1.5 border border-[#F5F5F5]/25 px-3 py-1.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B] shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 border border-[#141312]/25 px-3 py-1.5 text-xs font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED] shrink-0 cursor-pointer"
               >
                 <Copy className="h-3 w-3" aria-hidden="true" />
                 <span>Salin</span>
@@ -675,8 +675,8 @@ export function AdminDashboardView({
           </div>
 
           {!isSupabaseConfigured() && (
-            <details className="mt-3 border border-[#F5F5F5]/10 bg-[#0D0D0D] px-4 py-2.5 text-xs text-[#9A9893]">
-              <summary className="cursor-pointer font-medium text-[#F5F5F5]">
+            <details className="mt-3 border border-[#141312]/10 bg-[#F8F7F4] px-4 py-2.5 text-xs text-[#5F5B54]">
+              <summary className="cursor-pointer font-medium text-[#141312]">
                 Cara agar booking klien &amp; foto galeri tersinkron otomatis ke semua HP/perangkat
               </summary>
               <ol className="mt-2 list-decimal space-y-1 pl-4 leading-relaxed">
@@ -726,43 +726,43 @@ export function AdminDashboardView({
             />
 
             {/* Summary KPI Strip */}
-            <div className="grid grid-cols-2 gap-px border border-[#F5F5F5]/12 bg-[#F5F5F5]/12 md:grid-cols-4 rounded-[2px] overflow-hidden">
-              <div className="bg-[#141414] p-5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9A9893]">
+            <div className="grid grid-cols-2 gap-px border border-[#141312]/12 bg-[#141312]/5 md:grid-cols-4 rounded-[2px] overflow-hidden">
+              <div className="bg-[#FFFFFF] p-5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5F5B54]">
                   Menunggu
                 </p>
-                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#C9A982]">
+                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#8C683D]">
                   {pendingCount}
                 </p>
               </div>
-              <div className="bg-[#141414] p-5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9A9893]">
+              <div className="bg-[#FFFFFF] p-5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5F5B54]">
                   Terkonfirmasi
                 </p>
-                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#F5F5F5]">
+                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#141312]">
                   {confirmedCount}
                 </p>
               </div>
-              <div className="bg-[#141414] p-5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9A9893]">
+              <div className="bg-[#FFFFFF] p-5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5F5B54]">
                   Selesai
                 </p>
-                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#F5F5F5]">
+                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#141312]">
                   {completedCount}
                 </p>
               </div>
-              <div className="bg-[#141414] p-5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9A9893]">
+              <div className="bg-[#FFFFFF] p-5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5F5B54]">
                   Diblokir
                 </p>
-                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#9A9893]">
+                <p className="tabular-nums-mono mt-1 text-3xl font-medium text-[#5F5B54]">
                   {blockedCount}
                 </p>
               </div>
             </div>
 
             {/* Filter & Block Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border border-[#F5F5F5]/12 bg-[#141414] p-4 rounded-[2px]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-[#141312]/12 bg-[#FFFFFF] p-4 rounded-[2px]">
               <div className="flex flex-wrap items-center gap-3 flex-1">
                 <input
                   type="search"
@@ -770,13 +770,13 @@ export function AdminDashboardView({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari kode booking, nama klien, paket, atau kota..."
                   aria-label="Cari booking"
-                  className="w-full sm:w-80 border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-xs text-[#F5F5F5] rounded-[2px] focus:border-[#C9A982] focus:outline-none"
+                  className="w-full sm:w-80 border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-xs text-[#141312] rounded-[2px] focus:border-[#8C683D] focus:outline-none"
                 />
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as 'all' | BookingStatus)}
                   aria-label="Filter status booking"
-                  className="border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-xs text-[#F5F5F5] rounded-[2px] focus:border-[#C9A982] focus:outline-none"
+                  className="border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-xs text-[#141312] rounded-[2px] focus:border-[#8C683D] focus:outline-none"
                 >
                   <option value="all">Semua Status</option>
                   <option value="pending">Menunggu</option>
@@ -794,15 +794,15 @@ export function AdminDashboardView({
                     void loadAdminData();
                     void onCalendarUpdated();
                   }}
-                  className="inline-flex items-center gap-1.5 border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-xs font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED] cursor-pointer"
                 >
-                  <RefreshCw className="h-3.5 w-3.5 text-[#C9A982]" aria-hidden="true" />
+                  <RefreshCw className="h-3.5 w-3.5 text-[#8C683D]" aria-hidden="true" />
                   <span>Segarkan</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowBlockForm((prev) => !prev)}
-                  className="inline-flex items-center gap-2 border border-[#F5F5F5]/25 bg-[#F5F5F5] px-4 py-2 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982] hover:border-[#C9A982] cursor-pointer"
+                  className="inline-flex items-center gap-2 border border-[#141312]/25 bg-[#141312] px-4 py-2 text-xs font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#8C683D] hover:border-[#8C683D] cursor-pointer"
                 >
                   <CalendarX2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{showBlockForm ? 'Tutup Form Blokir' : 'Blokir Tanggal Manual'}</span>
@@ -813,7 +813,7 @@ export function AdminDashboardView({
             {showBlockForm && (
               <form
                 onSubmit={handleBlockDate}
-                className="grid gap-4 border border-[#C9A982]/35 bg-[#141414] p-5 sm:grid-cols-12 sm:items-end"
+                className="grid gap-4 border border-[#8C683D]/35 bg-[#FFFFFF] p-5 sm:grid-cols-12 sm:items-end"
               >
                 <div className="sm:col-span-3">
                   <label htmlFor="block-date-input" className="block text-xs font-medium">
@@ -825,7 +825,7 @@ export function AdminDashboardView({
                     min={todayWib}
                     value={blockDateInput}
                     onChange={(e) => setBlockDateInput(e.target.value)}
-                    className="tabular-nums-mono mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-xs rounded-[2px]"
+                    className="tabular-nums-mono mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-xs rounded-[2px]"
                   />
                 </div>
                 <div className="sm:col-span-6">
@@ -838,13 +838,13 @@ export function AdminDashboardView({
                     value={blockNoteInput}
                     onChange={(e) => setBlockNoteInput(e.target.value)}
                     placeholder="Contoh: Jadwal libur tim / sesi privat"
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-xs rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-xs rounded-[2px]"
                   />
                 </div>
                 <div className="sm:col-span-3">
                   <button
                     type="submit"
-                    className="w-full bg-[#C9A982] px-4 py-2.5 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#F5F5F5] cursor-pointer"
+                    className="w-full bg-[#8C683D] px-4 py-2.5 text-xs font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#141312] cursor-pointer"
                   >
                     Kunci Tanggal
                   </button>
@@ -854,11 +854,11 @@ export function AdminDashboardView({
 
             {/* Bookings List */}
             {loadingData ? (
-              <div className="border border-[#F5F5F5]/12 bg-[#141414] p-8 text-center text-xs text-[#9A9893]">
+              <div className="border border-[#141312]/12 bg-[#FFFFFF] p-8 text-center text-xs text-[#5F5B54]">
                 Memuat daftar reservasi...
               </div>
             ) : filteredBookings.length === 0 ? (
-              <div className="border border-[#F5F5F5]/12 bg-[#141414] p-10 text-center text-sm text-[#9A9893]">
+              <div className="border border-[#141312]/12 bg-[#FFFFFF] p-10 text-center text-sm text-[#5F5B54]">
                 Belum ada booking yang cocok dengan filter saat ini.
               </div>
             ) : (
@@ -871,16 +871,16 @@ export function AdminDashboardView({
                   return (
                     <article
                       key={item.id}
-                      className="border border-[#F5F5F5]/12 bg-[#141414] p-5"
+                      className="border border-[#141312]/12 bg-[#FFFFFF] p-5"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#F5F5F5]/10 pb-4">
+                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#141312]/10 pb-4">
                         <div>
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#9A9893]">
-                            <span className="tabular-nums-mono font-medium text-[#F5F5F5]">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#5F5B54]">
+                            <span className="tabular-nums-mono font-medium text-[#141312]">
                               {item.booking_code}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span className="tabular-nums-mono text-[#C9A982] font-medium">
+                            <span className="tabular-nums-mono text-[#8C683D] font-medium">
                               {formatIndonesianDate(item.booking_date)}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -889,22 +889,22 @@ export function AdminDashboardView({
                           <button
                             type="button"
                             onClick={() => setSelectedBookingId(item.id)}
-                            className="mt-1 text-left font-editorial text-2xl font-normal text-[#F5F5F5] underline-offset-4 hover:text-[#C9A982] hover:underline cursor-pointer"
+                            className="mt-1 text-left font-editorial text-2xl font-normal text-[#141312] underline-offset-4 hover:text-[#8C683D] hover:underline cursor-pointer"
                             title="Klik untuk melihat detail lengkap pemesanan"
                           >
                             {item.client_name}
                             {item.partner_or_brand ? ` & ${item.partner_or_brand}` : ''}
                           </button>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#9A9893]">
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#5F5B54]">
                             {matchedPkg && (
                               <>
-                                <span className="font-medium text-[#C9A982]">
+                                <span className="font-medium text-[#8C683D]">
                                   {matchedPkg.category}
                                 </span>
                                 <span aria-hidden="true">·</span>
                               </>
                             )}
-                            <span className="font-medium text-[#F5F5F5]">{item.package_name}</span>
+                            <span className="font-medium text-[#141312]">{item.package_name}</span>
                             <span aria-hidden="true">·</span>
                             <span>{item.event_location}</span>
                             {item.client_instagram && (
@@ -917,25 +917,25 @@ export function AdminDashboardView({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="border border-[#F5F5F5]/15 bg-[#0D0D0D] px-2.5 py-1 text-xs font-medium text-[#F5F5F5]">
+                          <span className="border border-[#141312]/15 bg-[#F8F7F4] px-2.5 py-1 text-xs font-medium text-[#141312]">
                             Status: {STATUS_LABELS[item.status]}
                           </span>
                           <button
                             type="button"
                             onClick={() => setSelectedBookingId(item.id)}
                             aria-label={`Detail pemesanan ${item.client_name}`}
-                            className="inline-flex items-center gap-1.5 border border-[#F5F5F5]/25 bg-[#0D0D0D] px-2.5 py-1 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 border border-[#141312]/25 bg-[#F8F7F4] px-2.5 py-1 text-xs font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED] cursor-pointer"
                           >
-                            <Eye className="h-3 w-3 text-[#C9A982]" aria-hidden="true" />
+                            <Eye className="h-3 w-3 text-[#8C683D]" aria-hidden="true" />
                             <span>Detail Pemesanan</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleCreateInvoiceFromBooking(item)}
                             aria-label={`Buat faktur invoice untuk ${item.client_name}`}
-                            className="inline-flex items-center gap-1.5 border border-[#F5F5F5]/18 bg-[#0D0D0D] px-2.5 py-1 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 border border-[#141312]/18 bg-[#F8F7F4] px-2.5 py-1 text-xs font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED] cursor-pointer"
                           >
-                            <FileText className="h-3 w-3 text-[#C9A982]" aria-hidden="true" />
+                            <FileText className="h-3 w-3 text-[#8C683D]" aria-hidden="true" />
                             <span>Invoice</span>
                           </button>
                           {waDigits && (
@@ -943,7 +943,7 @@ export function AdminDashboardView({
                               href={`https://wa.me/${waDigits}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 border border-[#F5F5F5]/15 px-2.5 py-1 text-xs font-medium text-[#F5F5F5] hover:bg-[#1B1B1B]"
+                              className="inline-flex items-center gap-1 border border-[#141312]/15 px-2.5 py-1 text-xs font-medium text-[#141312] hover:bg-[#F4F2ED]"
                             >
                               <span>WhatsApp</span>
                               <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -953,13 +953,13 @@ export function AdminDashboardView({
                       </div>
 
                       <div className="mt-4 grid gap-4 md:grid-cols-12 md:items-end">
-                        <div className="md:col-span-5 text-xs text-[#9A9893] space-y-1">
+                        <div className="md:col-span-5 text-xs text-[#5F5B54] space-y-1">
                           {item.client_email && <p>Email: {item.client_email}</p>}
                           {item.client_whatsapp && (
                             <p className="tabular-nums-mono">WA: {item.client_whatsapp}</p>
                           )}
                           {item.status !== 'blocked' && (
-                            <p className="text-[#F5F5F5]">
+                            <p className="text-[#141312]">
                               Pembayaran:{' '}
                               <span className="font-medium">
                                 {getPaymentOptionLabel(item.payment_option)}
@@ -973,7 +973,7 @@ export function AdminDashboardView({
                                 </>
                               )}
                               {' · '}
-                              <span className="font-medium text-[#C9A982]">
+                              <span className="font-medium text-[#8C683D]">
                                 {getPaymentStatusLabel(item.payment_status)}
                               </span>
                               {item.payment_proof_url && isSafeHttpUrl(item.payment_proof_url) && (
@@ -983,7 +983,7 @@ export function AdminDashboardView({
                                     href={item.payment_proof_url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="font-medium text-[#F5F5F5] underline underline-offset-2 hover:text-[#C9A982]"
+                                    className="font-medium text-[#141312] underline underline-offset-2 hover:text-[#8C683D]"
                                   >
                                     Lihat Bukti TF
                                   </a>
@@ -991,7 +991,7 @@ export function AdminDashboardView({
                               )}
                             </p>
                           )}
-                          {item.notes && <p className="text-[#F5F5F5]">Catatan klien: {item.notes}</p>}
+                          {item.notes && <p className="text-[#141312]">Catatan klien: {item.notes}</p>}
                         </div>
 
                         <div className="md:col-span-4 flex items-center gap-2">
@@ -1003,12 +1003,12 @@ export function AdminDashboardView({
                               setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
                             }
                             placeholder="Catatan internal admin..."
-                            className="w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-1.5 text-xs rounded-[2px]"
+                            className="w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-1.5 text-xs rounded-[2px]"
                           />
                           <button
                             type="button"
                             onClick={() => handleSaveAdminNote(item.id)}
-                            className="border border-[#F5F5F5]/18 px-3 py-1.5 text-xs font-medium hover:bg-[#1B1B1B] whitespace-nowrap cursor-pointer"
+                            className="border border-[#141312]/18 px-3 py-1.5 text-xs font-medium hover:bg-[#F4F2ED] whitespace-nowrap cursor-pointer"
                           >
                             Simpan
                           </button>
@@ -1019,7 +1019,7 @@ export function AdminDashboardView({
                             <button
                               type="button"
                               onClick={() => handleStatusChange(item.id, 'confirmed')}
-                              className="bg-[#F5F5F5] px-3 py-1.5 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982] cursor-pointer"
+                              className="bg-[#141312] px-3 py-1.5 text-xs font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#8C683D] cursor-pointer"
                             >
                               Konfirmasi
                             </button>
@@ -1028,7 +1028,7 @@ export function AdminDashboardView({
                             <button
                               type="button"
                               onClick={() => handleStatusChange(item.id, 'completed')}
-                              className="bg-[#C9A982] px-3 py-1.5 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#F5F5F5] cursor-pointer"
+                              className="bg-[#8C683D] px-3 py-1.5 text-xs font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#141312] cursor-pointer"
                             >
                               Tandai Selesai
                             </button>
@@ -1039,7 +1039,7 @@ export function AdminDashboardView({
                             <button
                               type="button"
                               onClick={() => handleStatusChange(item.id, 'cancelled')}
-                              className="border border-rose-400/30 px-3 py-1.5 text-xs font-medium text-rose-200 rounded-[2px] hover:bg-rose-500/12 cursor-pointer"
+                              className="border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-800 rounded-[2px] hover:bg-rose-50 cursor-pointer"
                             >
                               {item.status === 'blocked' ? 'Buka Blokir' : 'Batalkan'}
                             </button>
@@ -1048,14 +1048,14 @@ export function AdminDashboardView({
                             <button
                               type="button"
                               onClick={() => handleStatusChange(item.id, 'pending')}
-                              className="border border-[#F5F5F5]/18 px-3 py-1.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B] cursor-pointer"
+                              className="border border-[#141312]/18 px-3 py-1.5 text-xs font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED] cursor-pointer"
                             >
                               Aktifkan Lagi
                             </button>
                           )}
                           {confirmDeleteBookingId === item.id ? (
-                            <div className="flex flex-wrap items-center gap-1.5 border border-rose-400/30 bg-rose-500/12 px-2 py-1 rounded-[2px]">
-                              <span className="text-[11px] font-medium text-rose-200">
+                            <div className="flex flex-wrap items-center gap-1.5 border border-rose-300 bg-rose-50 px-2 py-1 rounded-[2px]">
+                              <span className="text-[11px] font-medium text-rose-800">
                                 Hapus? (Sheet aman)
                               </span>
                               <button
@@ -1071,7 +1071,7 @@ export function AdminDashboardView({
                                 type="button"
                                 disabled={deletingBookingId === item.id}
                                 onClick={() => setConfirmDeleteBookingId(null)}
-                                className="border border-[#F5F5F5]/18 bg-[#0D0D0D] px-2 py-1 text-[11px] font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B] cursor-pointer"
+                                className="border border-[#141312]/18 bg-[#F8F7F4] px-2 py-1 text-[11px] font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED] cursor-pointer"
                               >
                                 Batal
                               </button>
@@ -1082,7 +1082,7 @@ export function AdminDashboardView({
                               disabled={deletingBookingId === item.id}
                               onClick={() => setConfirmDeleteBookingId(item.id)}
                               aria-label={`Hapus booking ${item.booking_code}`}
-                              className="inline-flex items-center gap-1 border border-rose-400/30 bg-[#0D0D0D] px-2.5 py-1.5 text-xs font-medium text-rose-200 rounded-[2px] hover:bg-rose-500/12 disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 border border-rose-300 bg-[#F8F7F4] px-2.5 py-1.5 text-xs font-medium text-rose-800 rounded-[2px] hover:bg-rose-50 disabled:opacity-50 cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Hapus</span>
@@ -1137,11 +1137,11 @@ export function AdminDashboardView({
         {activeTab === 'appearance' && (
           <form onSubmit={handleSaveSettingsForm} className="space-y-8">
             {/* Opening Layout Preset Selector */}
-            <section className="border border-[#F5F5F5]/12 bg-[#141414] p-6">
-              <h2 className="font-editorial text-2xl font-normal text-[#F5F5F5]">
+            <section className="border border-[#141312]/12 bg-[#FFFFFF] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141312]">
                 Preset Opening Layout (Hero Halaman Utama)
               </h2>
-              <p className="mt-1 text-xs text-[#9A9893]">
+              <p className="mt-1 text-xs text-[#5F5B54]">
                 Pilih komposisi pembuka yang tampil saat klien pertama kali membuka situs.
               </p>
 
@@ -1158,19 +1158,19 @@ export function AdminDashboardView({
                       aria-pressed={selected}
                       className={`flex flex-col justify-between border p-5 text-left transition-colors cursor-pointer ${
                         selected
-                          ? 'border-[#C9A982] bg-[#1B1B1B]/80'
-                          : 'border-[#F5F5F5]/12 bg-[#0D0D0D] hover:border-[#F5F5F5]/25/40'
+                          ? 'border-[#8C683D] bg-[#F4F2ED]/80'
+                          : 'border-[#141312]/12 bg-[#F8F7F4] hover:border-[#141312]/25/40'
                       }`}
                     >
                       <div>
                         <div className="flex items-center justify-between">
-                          <span className="tabular-nums-mono text-xs uppercase text-[#C9A982]">
+                          <span className="tabular-nums-mono text-xs uppercase text-[#8C683D]">
                             {preset.id}
                           </span>
-                          {selected && <Check className="h-4 w-4 text-[#C9A982]" />}
+                          {selected && <Check className="h-4 w-4 text-[#8C683D]" />}
                         </div>
-                        <h3 className="mt-2 font-editorial text-xl text-[#F5F5F5]">{preset.name}</h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-[#9A9893]">
+                        <h3 className="mt-2 font-editorial text-xl text-[#141312]">{preset.name}</h3>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#5F5B54]">
                           {preset.description}
                         </p>
                       </div>
@@ -1181,8 +1181,8 @@ export function AdminDashboardView({
             </section>
 
             {/* Copy & Images */}
-            <section className="border border-[#F5F5F5]/12 bg-[#141414] p-6">
-              <h2 className="font-editorial text-2xl font-normal text-[#F5F5F5]">
+            <section className="border border-[#141312]/12 bg-[#FFFFFF] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141312]">
                 Teks Editorial &amp; Foto Hero
               </h2>
               <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -1197,7 +1197,7 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, vendor_name: e.target.value }))
                     }
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div>
@@ -1211,7 +1211,7 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, hero_eyebrow: e.target.value }))
                     }
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -1225,7 +1225,7 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, hero_headline: e.target.value }))
                     }
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div>
@@ -1239,7 +1239,7 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, hero_accent_word: e.target.value }))
                     }
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div>
@@ -1253,7 +1253,7 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, studio_note: e.target.value }))
                     }
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -1267,7 +1267,7 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, hero_subheadline: e.target.value }))
                     }
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div>
@@ -1281,7 +1281,7 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, hero_primary_cta: e.target.value }))
                     }
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div>
@@ -1295,13 +1295,13 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, hero_secondary_cta: e.target.value }))
                     }
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                   />
                 </div>
               </div>
 
               {/* Hero Image Gallery Upload + URLs + Preview */}
-              <div className="mt-6 grid gap-5 md:grid-cols-3 border-t border-[#F5F5F5]/10 pt-6">
+              <div className="mt-6 grid gap-5 md:grid-cols-3 border-t border-[#141312]/10 pt-6">
                 {[
                   { key: 'hero_image_main' as const, label: 'Foto Hero Utama' },
                   { key: 'hero_image_secondary' as const, label: 'Foto Triptych 2' },
@@ -1311,7 +1311,7 @@ export function AdminDashboardView({
                     <label htmlFor={`set-${field.key}`} className="block text-xs font-medium">
                       {field.label}
                     </label>
-                    <div className="h-40 overflow-hidden border border-[#F5F5F5]/12 bg-[#1B1B1B]">
+                    <div className="h-40 overflow-hidden border border-[#141312]/12 bg-[#F4F2ED]">
                       <EditorialImage
                         src={draftSettings[field.key]}
                         alt={field.label}
@@ -1319,8 +1319,8 @@ export function AdminDashboardView({
                       />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <label className="inline-flex flex-1 items-center justify-center gap-1.5 border border-[#F5F5F5]/25 bg-[#0D0D0D] px-3 py-1.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B] cursor-pointer">
-                        <ImagePlus className="h-3.5 w-3.5 text-[#C9A982]" aria-hidden="true" />
+                      <label className="inline-flex flex-1 items-center justify-center gap-1.5 border border-[#141312]/25 bg-[#F8F7F4] px-3 py-1.5 text-xs font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED] cursor-pointer">
+                        <ImagePlus className="h-3.5 w-3.5 text-[#8C683D]" aria-hidden="true" />
                         <span>
                           {uploadingHeroKey === field.key ? 'Mengunggah...' : 'Pilih dari Galeri'}
                         </span>
@@ -1335,7 +1335,7 @@ export function AdminDashboardView({
                       <button
                         type="button"
                         onClick={() => handleResetHeroPhoto(field.key)}
-                        className="border border-[#F5F5F5]/15 px-2.5 py-1.5 text-xs text-[#9A9893] rounded-[2px] hover:bg-[#1B1B1B] cursor-pointer"
+                        className="border border-[#141312]/15 px-2.5 py-1.5 text-xs text-[#5F5B54] rounded-[2px] hover:bg-[#F4F2ED] cursor-pointer"
                       >
                         Default
                       </button>
@@ -1347,7 +1347,7 @@ export function AdminDashboardView({
                       onChange={(e) =>
                         setDraftSettings((prev) => ({ ...prev, [field.key]: e.target.value }))
                       }
-                      className="w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-1.5 text-xs rounded-[2px]"
+                      className="w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-1.5 text-xs rounded-[2px]"
                     />
                   </div>
                 ))}
@@ -1355,8 +1355,8 @@ export function AdminDashboardView({
             </section>
 
             {/* Section Toggles & Contact */}
-            <section className="border border-[#F5F5F5]/12 bg-[#141414] p-6">
-              <h2 className="font-editorial text-2xl font-normal text-[#F5F5F5]">
+            <section className="border border-[#141312]/12 bg-[#FFFFFF] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141312]">
                 Visibilitas Seksi &amp; Kontak Studio
               </h2>
               <div className="mt-4 flex flex-wrap gap-6">
@@ -1367,7 +1367,7 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, show_quick_hub: e.target.checked }))
                     }
-                    className="h-4 w-4 accent-[#C9A982]"
+                    className="h-4 w-4 accent-[#8C683D]"
                   />
                   <span>Tampilkan Quick Hub 4 Pilar</span>
                 </label>
@@ -1381,7 +1381,7 @@ export function AdminDashboardView({
                         show_pricelist_highlights: e.target.checked,
                       }))
                     }
-                    className="h-4 w-4 accent-[#C9A982]"
+                    className="h-4 w-4 accent-[#8C683D]"
                   />
                   <span>Tampilkan Ringkasan Pricelist</span>
                 </label>
@@ -1395,7 +1395,7 @@ export function AdminDashboardView({
                         show_calendar_section: e.target.checked,
                       }))
                     }
-                    className="h-4 w-4 accent-[#C9A982]"
+                    className="h-4 w-4 accent-[#8C683D]"
                   />
                   <span>Tampilkan Kalender &amp; Booking di Beranda</span>
                 </label>
@@ -1413,7 +1413,7 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, admin_whatsapp: e.target.value }))
                     }
-                    className="tabular-nums-mono mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                    className="tabular-nums-mono mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div>
@@ -1427,7 +1427,7 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, admin_email: e.target.value }))
                     }
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div>
@@ -1441,7 +1441,7 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, instagram_url: e.target.value }))
                     }
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div className="sm:col-span-3">
@@ -1455,18 +1455,18 @@ export function AdminDashboardView({
                     onChange={(e) =>
                       setDraftSettings((prev) => ({ ...prev, booking_terms: e.target.value }))
                     }
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                   />
                 </div>
               </div>
             </section>
 
             {/* Rekening Bank & Ketentuan DP */}
-            <section className="border border-[#F5F5F5]/12 bg-[#141414] p-6">
-              <h2 className="font-editorial text-2xl font-normal text-[#F5F5F5]">
+            <section className="border border-[#141312]/12 bg-[#FFFFFF] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141312]">
                 Rekening Transfer Bank Studio
               </h2>
-              <p className="mt-1 text-xs text-[#9A9893]">
+              <p className="mt-1 text-xs text-[#5F5B54]">
                 Ditampilkan pada formulir booking klien, instruksi transfer DP, dan catatan faktur
                 invoice.
               </p>
@@ -1483,7 +1483,7 @@ export function AdminDashboardView({
                       setDraftSettings((prev) => ({ ...prev, bank_name: e.target.value }))
                     }
                     placeholder="Bank Nagari"
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div>
@@ -1501,7 +1501,7 @@ export function AdminDashboardView({
                       }))
                     }
                     placeholder="03030210022066"
-                    className="tabular-nums-mono mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                    className="tabular-nums-mono mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div>
@@ -1519,7 +1519,7 @@ export function AdminDashboardView({
                       }))
                     }
                     placeholder="Habibullah"
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                   />
                 </div>
               </div>
@@ -1529,7 +1529,7 @@ export function AdminDashboardView({
               <button
                 type="submit"
                 disabled={savingSettings}
-                className="bg-[#F5F5F5] px-6 py-3 text-sm font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982] disabled:opacity-50 cursor-pointer"
+                className="bg-[#141312] px-6 py-3 text-sm font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#8C683D] disabled:opacity-50 cursor-pointer"
               >
                 {savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan Situs'}
               </button>
@@ -1542,17 +1542,17 @@ export function AdminDashboardView({
           <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
             <form
               onSubmit={handleSavePackageForm}
-              className="lg:col-span-5 border border-[#F5F5F5]/12 bg-[#141414] p-6 space-y-4"
+              className="lg:col-span-5 border border-[#141312]/12 bg-[#FFFFFF] p-6 space-y-4"
             >
-              <div className="flex items-center justify-between border-b border-[#F5F5F5]/10 pb-3">
-                <h2 className="font-editorial text-2xl text-[#F5F5F5]">
+              <div className="flex items-center justify-between border-b border-[#141312]/10 pb-3">
+                <h2 className="font-editorial text-2xl text-[#141312]">
                   {editingPkgId ? 'Edit Paket' : 'Tambah Paket Baru'}
                 </h2>
                 {editingPkgId && (
                   <button
                     type="button"
                     onClick={resetPkgForm}
-                    className="text-xs text-[#C9A982] underline cursor-pointer"
+                    className="text-xs text-[#8C683D] underline cursor-pointer"
                   >
                     Batal Edit
                   </button>
@@ -1569,7 +1569,7 @@ export function AdminDashboardView({
                   value={pkgName}
                   onChange={(e) => setPkgName(e.target.value)}
                   placeholder="Contoh: Intimate Wedding Archive"
-                  className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                  className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                 />
               </div>
 
@@ -1583,7 +1583,7 @@ export function AdminDashboardView({
                     type="text"
                     value={pkgCategory}
                     onChange={(e) => setPkgCategory(e.target.value)}
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div>
@@ -1595,7 +1595,7 @@ export function AdminDashboardView({
                     type="text"
                     value={pkgDuration}
                     onChange={(e) => setPkgDuration(e.target.value)}
-                    className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                    className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                   />
                 </div>
               </div>
@@ -1611,7 +1611,7 @@ export function AdminDashboardView({
                     min={0}
                     value={pkgPrice}
                     onChange={(e) => setPkgPrice(e.target.value)}
-                    className="tabular-nums-mono mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                    className="tabular-nums-mono mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                   />
                 </div>
                 <div>
@@ -1623,7 +1623,7 @@ export function AdminDashboardView({
                     type="number"
                     value={pkgSortOrder}
                     onChange={(e) => setPkgSortOrder(e.target.value)}
-                    className="tabular-nums-mono mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                    className="tabular-nums-mono mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                   />
                 </div>
               </div>
@@ -1638,7 +1638,7 @@ export function AdminDashboardView({
                   value={pkgDeliverables}
                   onChange={(e) => setPkgDeliverables(e.target.value)}
                   placeholder="2 Fotografer, 300+ Foto Terkurasi, Galeri Online"
-                  className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-2 text-sm rounded-[2px]"
+                  className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3 py-2 text-sm rounded-[2px]"
                 />
               </div>
 
@@ -1647,30 +1647,30 @@ export function AdminDashboardView({
                   type="checkbox"
                   checked={pkgActive}
                   onChange={(e) => setPkgActive(e.target.checked)}
-                  className="h-4 w-4 accent-[#C9A982]"
+                  className="h-4 w-4 accent-[#8C683D]"
                 />
                 <span>Paket aktif (tampil di formulir booking klien)</span>
               </label>
 
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center gap-2 bg-[#F5F5F5] px-5 py-2.5 text-sm font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982] cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-2 bg-[#141312] px-5 py-2.5 text-sm font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#8C683D] cursor-pointer"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>{editingPkgId ? 'Perbarui Paket' : 'Tambah Paket'}</span>
               </button>
             </form>
 
-            <div className="lg:col-span-7 border border-[#F5F5F5]/12 bg-[#141414]">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F5F5F5]/10 px-5 py-4">
-                <p className="text-xs font-medium text-[#F5F5F5]">
+            <div className="lg:col-span-7 border border-[#141312]/12 bg-[#FFFFFF]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141312]/10 px-5 py-4">
+                <p className="text-xs font-medium text-[#141312]">
                   Daftar Paket Studio ({packages.length})
                 </p>
                 <select
                   aria-label="Filter kategori paket admin"
                   value={packageFilterCat}
                   onChange={(e) => setPackageFilterCat(e.target.value)}
-                  className="border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3 py-1.5 text-xs rounded-[2px]"
+                  className="border border-[#141312]/15 bg-[#F8F7F4] px-3 py-1.5 text-xs rounded-[2px]"
                 >
                   <option value="Semua">Semua Kategori</option>
                   {Array.from(new Set(packages.map((p) => p.category))).map((cat) => (
@@ -1680,26 +1680,26 @@ export function AdminDashboardView({
                   ))}
                 </select>
               </div>
-              <div className="divide-y divide-[#F5F5F5]/10">
+              <div className="divide-y divide-[#141312]/10">
                 {(packageFilterCat === 'Semua'
                   ? packages
                   : packages.filter((p) => p.category === packageFilterCat)
                 ).map((pkg) => (
                   <div key={pkg.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
                     <div className="max-w-md">
-                      <div className="flex items-center gap-2 text-xs text-[#9A9893]">
+                      <div className="flex items-center gap-2 text-xs text-[#5F5B54]">
                         <span className="tabular-nums-mono">#{pkg.sort_order}</span>
                         <span aria-hidden="true">·</span>
                         <span>{pkg.category}</span>
                         <span aria-hidden="true">·</span>
                         <span>{pkg.duration_label}</span>
                         <span aria-hidden="true">·</span>
-                        <span className={pkg.is_active ? 'text-[#C9A982]' : 'text-rose-200'}>
+                        <span className={pkg.is_active ? 'text-[#8C683D]' : 'text-rose-800'}>
                           {pkg.is_active ? 'Aktif' : 'Nonaktif'}
                         </span>
                       </div>
-                      <h3 className="mt-1 font-editorial text-2xl text-[#F5F5F5]">{pkg.name}</h3>
-                      <p className="mt-1 text-xs text-[#9A9893]">{pkg.deliverables}</p>
+                      <h3 className="mt-1 font-editorial text-2xl text-[#141312]">{pkg.name}</h3>
+                      <p className="mt-1 text-xs text-[#5F5B54]">{pkg.deliverables}</p>
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -1709,7 +1709,7 @@ export function AdminDashboardView({
                       <button
                         type="button"
                         onClick={() => handleEditPackage(pkg)}
-                        className="border border-[#F5F5F5]/15 px-3 py-1.5 text-xs font-medium hover:bg-[#1B1B1B] cursor-pointer"
+                        className="border border-[#141312]/15 px-3 py-1.5 text-xs font-medium hover:bg-[#F4F2ED] cursor-pointer"
                       >
                         Edit
                       </button>
@@ -1717,7 +1717,7 @@ export function AdminDashboardView({
                         type="button"
                         onClick={() => handleDeletePackage(pkg)}
                         aria-label={`Hapus paket ${pkg.name}`}
-                        className="flex h-8 w-8 items-center justify-center border border-rose-400/25 text-rose-200 hover:bg-rose-500/12 cursor-pointer"
+                        className="flex h-8 w-8 items-center justify-center border border-rose-300 text-rose-800 hover:bg-rose-50 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1732,18 +1732,18 @@ export function AdminDashboardView({
         {/* TAB 4: PORTAL INTEGRATIONS & CANVA */}
         {activeTab === 'portals' && (
           <form onSubmit={handleSaveSettingsForm} className="space-y-6">
-            <div className="border border-[#F5F5F5]/12 bg-[#141414] p-6">
-              <h2 className="font-editorial text-2xl font-normal text-[#F5F5F5]">
+            <div className="border border-[#141312]/12 bg-[#FFFFFF] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141312]">
                 Tautan Resmi Client &amp; Admin (Terpisah)
               </h2>
-              <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[#9A9893]">
+              <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[#5F5B54]">
                 Halaman Client tidak memiliki tautan atau akses ke panel Admin. Bagikan hanya
                 Link Khusus Client kepada calon klien Anda.
               </p>
 
               {isPreviewHost && (
-                <div className="mt-4 flex items-start gap-2 border border-[#C9A982]/45 bg-[#1B1B1B] px-4 py-3 text-xs text-[#F5F5F5]">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C9A982]" />
+                <div className="mt-4 flex items-start gap-2 border border-[#8C683D]/45 bg-[#F4F2ED] px-4 py-3 text-xs text-[#141312]">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#8C683D]" />
                   <span>
                     Anda sedang membuka URL Preview Vercel. Jangan bagikan URL Preview ke klien
                     karena Vercel meminta login Vercel secara bawaan—gunakan domain produksi utama
@@ -1753,18 +1753,18 @@ export function AdminDashboardView({
               )}
 
               <div className="mt-5 grid gap-4 md:grid-cols-2">
-                <div className="border border-[#F5F5F5]/10 bg-[#0D0D0D] p-4">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#C9A982]">
+                <div className="border border-[#141312]/10 bg-[#F8F7F4] p-4">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#8C683D]">
                     Link Khusus Client (Publik Tanpa Login)
                   </p>
-                  <p className="tabular-nums-mono mt-1.5 break-all text-xs text-[#F5F5F5]">
+                  <p className="tabular-nums-mono mt-1.5 break-all text-xs text-[#141312]">
                     {clientUrl}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => handleCopyLink(clientUrl, 'Link khusus Client')}
-                      className="inline-flex items-center gap-1.5 bg-[#F5F5F5] px-3 py-1.5 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 bg-[#141312] px-3 py-1.5 text-xs font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#8C683D] cursor-pointer"
                     >
                       <Copy className="h-3 w-3" aria-hidden="true" />
                       <span>Salin Link Client</span>
@@ -1773,7 +1773,7 @@ export function AdminDashboardView({
                       href="/"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 border border-[#F5F5F5]/15 px-3 py-1.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B]"
+                      className="inline-flex items-center gap-1.5 border border-[#141312]/15 px-3 py-1.5 text-xs font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED]"
                     >
                       <span>Buka</span>
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -1781,18 +1781,18 @@ export function AdminDashboardView({
                   </div>
                 </div>
 
-                <div className="border border-[#F5F5F5]/10 bg-[#0D0D0D] p-4">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#9A9893]">
+                <div className="border border-[#141312]/10 bg-[#F8F7F4] p-4">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#5F5B54]">
                     Link Khusus Admin (Privat Studio)
                   </p>
-                  <p className="tabular-nums-mono mt-1.5 break-all text-xs text-[#F5F5F5]">
+                  <p className="tabular-nums-mono mt-1.5 break-all text-xs text-[#141312]">
                     {adminUrl}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => handleCopyLink(adminUrl, 'Link khusus Admin')}
-                      className="inline-flex items-center gap-1.5 border border-[#F5F5F5]/25 px-3 py-1.5 text-xs font-medium text-[#F5F5F5] rounded-[2px] hover:bg-[#1B1B1B] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 border border-[#141312]/25 px-3 py-1.5 text-xs font-medium text-[#141312] rounded-[2px] hover:bg-[#F4F2ED] cursor-pointer"
                     >
                       <Copy className="h-3 w-3" aria-hidden="true" />
                       <span>Salin Link Admin</span>
@@ -1802,11 +1802,11 @@ export function AdminDashboardView({
               </div>
             </div>
 
-            <div className="border border-[#F5F5F5]/12 bg-[#141414] p-6">
-              <h2 className="font-editorial text-2xl font-normal text-[#F5F5F5]">
+            <div className="border border-[#141312]/12 bg-[#FFFFFF] p-6">
+              <h2 className="font-editorial text-2xl font-normal text-[#141312]">
                 Integrasi Tautan Eksternal &amp; Canva Embed
               </h2>
-              <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[#9A9893]">
+              <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[#5F5B54]">
                 Satukan web portofolio, pricelist Canva, atau tautan sortir foto ke dalam navigasi{' '}
                 {settings.vendor_name}. Untuk pricelist Canva agar tampil mulus di dalam iframe,
                 gunakan tautan dari menu Share → More → Embed (/view?embed). Tautan{' '}
@@ -1814,7 +1814,7 @@ export function AdminDashboardView({
                 Portal.
               </p>
 
-              <div className="mt-6 space-y-6 divide-y divide-[#F5F5F5]/10">
+              <div className="mt-6 space-y-6 divide-y divide-[#141312]/10">
                 {[
                   {
                     title: 'Portal Portofolio',
@@ -1853,15 +1853,15 @@ export function AdminDashboardView({
                             }))
                           }
                           placeholder="https://www.canva.com/design/.../view?embed"
-                          className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                          className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                         />
                         {analysis.valid && analysis.embedUrl !== analysis.originalUrl && (
-                          <p className="mt-1.5 text-[11px] text-[#C9A982]">
+                          <p className="mt-1.5 text-[11px] text-[#8C683D]">
                             URL otomatis dinormalisasi ke: {analysis.embedUrl}
                           </p>
                         )}
                         {analysis.warning && (
-                          <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-rose-200">
+                          <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-rose-800">
                             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                             <span>{analysis.warning}</span>
                           </p>
@@ -1884,7 +1884,7 @@ export function AdminDashboardView({
                               [item.modeKey]: e.target.value as PortalMode,
                             }))
                           }
-                          className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                          className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                         >
                           <option value="embed">Smart Embed (Iframe di dalam web)</option>
                           <option value="card">Kartu Portal Editorial + Tab Baru</option>
@@ -1911,7 +1911,7 @@ export function AdminDashboardView({
                         }))
                       }
                       placeholder="Kosongkan untuk memakai formulir booking bawaan"
-                      className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                      className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                     />
                   </div>
                   <div className="md:col-span-5">
@@ -1927,7 +1927,7 @@ export function AdminDashboardView({
                           external_booking_mode: e.target.value as ExternalBookingMode,
                         }))
                       }
-                      className="mt-1.5 w-full border border-[#F5F5F5]/15 bg-[#0D0D0D] px-3.5 py-2 text-sm rounded-[2px]"
+                      className="mt-1.5 w-full border border-[#141312]/15 bg-[#F8F7F4] px-3.5 py-2 text-sm rounded-[2px]"
                     >
                       <option value="native">Formulir &amp; Kalender Bawaan (Direkomendasikan)</option>
                       <option value="embed">Smart Embed Eksternal</option>
@@ -1942,7 +1942,7 @@ export function AdminDashboardView({
               <button
                 type="submit"
                 disabled={savingSettings}
-                className="bg-[#F5F5F5] px-6 py-3 text-sm font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982] disabled:opacity-50 cursor-pointer"
+                className="bg-[#141312] px-6 py-3 text-sm font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#8C683D] disabled:opacity-50 cursor-pointer"
               >
                 {savingSettings ? 'Menyimpan...' : 'Simpan Konfigurasi Portal'}
               </button>

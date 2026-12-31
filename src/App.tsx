@@ -7,7 +7,7 @@ import { BookingSection } from './components/BookingSection';
 import { ClientFooter } from './components/ClientFooter';
 import { ClientNavbar } from './components/ClientNavbar';
 import { EditorialHero } from './components/EditorialHero';
-import { EDITORIAL_EASE } from './components/MotionPrimitives';
+import { EDITORIAL_EASE, StoryDividerRibbon } from './components/MotionPrimitives';
 import { PortalView } from './components/PortalView';
 import { PricelistHighlights } from './components/PricelistHighlights';
 import { StudioQuickHub } from './components/StudioQuickHub';
@@ -202,12 +202,11 @@ export default function App() {
     }
   };
 
-  // Mode Admin Isolation
   if (route === 'admin' || route === 'admin-login') {
     if (!adminSession.checked) {
       return (
         <MotionConfig reducedMotion="user">
-          <div className="flex min-h-screen items-center justify-center bg-[#0D0D0D] text-xs text-[#9A9893]">
+          <div className="flex min-h-screen items-center justify-center bg-[#F8F7F4] text-xs text-[#5F5B54]">
             Memverifikasi akses studio...
           </div>
         </MotionConfig>
@@ -263,14 +262,14 @@ export default function App() {
     if (settings.external_booking_mode !== 'native' && extNorm.valid) {
       const canFrame = settings.external_booking_mode === 'embed' && extNorm.canEmbed;
       return (
-        <main className="min-h-[75vh] bg-[#0D0D0D] text-[#F5F5F5]">
+        <main className="min-h-[75vh] bg-[#FFFFFF] text-[#141312]">
           <div className="mx-auto max-w-[1240px] px-5 py-12 md:px-8">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#F5F5F5]/10 pb-6">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141312]/10 pb-6">
               <div>
-                <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C9A982]">
+                <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#8C683D]">
                   Portal Reservasi
                 </p>
-                <h1 className="mt-2 font-editorial text-4xl text-[#F5F5F5]">
+                <h1 className="mt-2 font-editorial text-4xl text-[#141312]">
                   Ajukan Jadwal
                 </h1>
               </div>
@@ -278,7 +277,7 @@ export default function App() {
                 href={extNorm.originalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-[#F5F5F5] px-5 py-2.5 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982]"
+                className="inline-flex items-center gap-2 bg-[#141312] px-5 py-2.5 text-xs font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#8C683D] transition-colors"
               >
                 <span>Buka Formulir</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -288,18 +287,18 @@ export default function App() {
               <iframe
                 src={extNorm.embedUrl}
                 title="Formulir Booking Eksternal"
-                className="mt-8 h-[75vh] min-h-[560px] w-full border border-[#F5F5F5]/12 bg-white rounded-[2px]"
+                className="mt-8 h-[75vh] min-h-[560px] w-full border border-[#141312]/12 bg-white rounded-[4px]"
               />
             ) : (
-              <div className="mt-8 border border-[#F5F5F5]/12 bg-[#141414] p-8 rounded-[2px]">
-                <p className="text-xs text-[#9A9893]">
+              <div className="mt-8 border border-[#141312]/12 bg-[#F8F7F4] p-8 rounded-[4px]">
+                <p className="text-xs text-[#5F5B54]">
                   Lanjutkan reservasi melalui portal resmi {settings.vendor_name}.
                 </p>
                 <a
                   href={extNorm.originalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-5 inline-flex items-center gap-2 bg-[#F5F5F5] px-5 py-3 text-xs font-medium text-[#0D0D0D] rounded-[2px] hover:bg-[#C9A982]"
+                  className="mt-5 inline-flex items-center gap-2 bg-[#141312] px-5 py-3 text-xs font-medium text-[#FFFFFF] rounded-[2px] hover:bg-[#8C683D] transition-colors"
                 >
                   <span>Lanjut ke Portal</span>
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -337,7 +336,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-screen flex-col bg-[#0D0D0D] text-[#F5F5F5]">
+      <div className="flex min-h-screen flex-col bg-[#FFFFFF] text-[#141312]">
         <ClientNavbar
           vendorName={settings.vendor_name}
           currentRoute={route}
@@ -347,10 +346,10 @@ export default function App() {
         <AnimatePresence mode="wait">
           <motion.div
             key={route}
-            initial={{ opacity: 0, y: 6 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+            transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
             className="flex-1 flex flex-col"
           >
             {route === 'home' && (
@@ -373,6 +372,8 @@ export default function App() {
                     }}
                   />
                 )}
+
+                <StoryDividerRibbon />
 
                 {settings.show_pricelist_highlights && (
                   <PricelistHighlights

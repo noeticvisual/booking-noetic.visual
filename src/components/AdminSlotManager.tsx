@@ -141,18 +141,18 @@ export function AdminSlotManager({
   );
 
   return (
-    <div className="border border-[#F5F5F5]/12 bg-[#141414] rounded-[2px] p-5 space-y-5 min-w-0">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F5F5F5]/10 pb-4">
+    <div className="border border-[#141312]/12 bg-[#FFFFFF] rounded-[2px] p-5 space-y-5 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#141312]/10 pb-4">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#C9A982]">
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#8C683D]">
             Multi-Booking &amp; Slot Jam
           </p>
-          <h3 className="mt-0.5 font-serif text-xl text-[#F5F5F5]">
+          <h3 className="mt-0.5 font-serif text-xl text-[#141312]">
             Kapasitas Harian
           </h3>
         </div>
-        <div className="flex items-center gap-2 text-xs font-mono text-[#9A9893]">
-          <Clock className="h-3.5 w-3.5 text-[#C9A982]" />
+        <div className="flex items-center gap-2 text-xs font-mono text-[#5F5B54]">
+          <Clock className="h-3.5 w-3.5 text-[#8C683D]" />
           <span>
             {dateSummary.isFullDayBlocked
               ? 'Tanggal Ditutup'
@@ -162,7 +162,7 @@ export function AdminSlotManager({
       </div>
 
       {feedback && (
-        <div className="border border-[#C9A982]/35 bg-[#C9A982]/10 px-3.5 py-2 text-xs text-[#E6CFAF] rounded-[2px]">
+        <div className="border border-[#8C683D]/35 bg-[#8C683D]/10 px-3.5 py-2 text-xs text-[#E6CFAF] rounded-[2px]">
           {feedback}
         </div>
       )}
@@ -171,10 +171,10 @@ export function AdminSlotManager({
         {/* Default Slot Settings */}
         <div className="lg:col-span-5 space-y-4 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#9A9893]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#5F5B54]">
               Slot Default Harian
             </span>
-            <label className="flex items-center gap-2 text-[11px] text-[#9A9893]">
+            <label className="flex items-center gap-2 text-[11px] text-[#5F5B54]">
               <span>Maks/Hari</span>
               <input
                 type="number"
@@ -186,7 +186,7 @@ export function AdminSlotManager({
                     Math.max(slotsDraft.length, Math.min(12, Number(e.target.value) || 5))
                   )
                 }
-                className="w-14 border border-[#F5F5F5]/16 bg-[#0D0D0D] px-2 py-1 text-center font-mono text-xs text-[#F5F5F5] rounded-[2px]"
+                className="w-14 border border-[#141312]/16 bg-[#F8F7F4] px-2 py-1 text-center font-mono text-xs text-[#141312] rounded-[2px]"
               />
             </label>
           </div>
@@ -195,14 +195,14 @@ export function AdminSlotManager({
             {slotsDraft.map((slot) => (
               <span
                 key={slot}
-                className="inline-flex items-center gap-1.5 border border-[#F5F5F5]/16 bg-[#0D0D0D] px-2.5 py-1.5 font-mono text-[11px] text-[#F5F5F5] rounded-[2px]"
+                className="inline-flex items-center gap-1.5 border border-[#141312]/16 bg-[#F8F7F4] px-2.5 py-1.5 font-mono text-[11px] text-[#141312] rounded-[2px]"
               >
                 {slot}
                 {slotsDraft.length > 1 && (
                   <button
                     type="button"
                     onClick={() => handleRemoveSlot(slot)}
-                    className="text-[#9A9893] hover:text-rose-300"
+                    className="text-[#5F5B54] hover:text-rose-800"
                     aria-label={`Hapus slot ${slot}`}
                   >
                     <Trash2 className="h-3 w-3" />
@@ -217,12 +217,12 @@ export function AdminSlotManager({
               type="time"
               value={newSlotTime}
               onChange={(e) => setNewSlotTime(e.target.value)}
-              className="border border-[#F5F5F5]/16 bg-[#0D0D0D] px-3 py-2 font-mono text-xs text-[#F5F5F5] rounded-[2px] focus:border-[#C9A982] focus:outline-none"
+              className="border border-[#141312]/16 bg-[#F8F7F4] px-3 py-2 font-mono text-xs text-[#141312] rounded-[2px] focus:border-[#8C683D] focus:outline-none"
             />
             <button
               type="button"
               onClick={handleAddSlot}
-              className="inline-flex items-center gap-1 border border-[#F5F5F5]/16 px-3 py-2 text-xs text-[#F5F5F5] hover:border-[#C9A982] rounded-[2px]"
+              className="inline-flex items-center gap-1 border border-[#141312]/16 px-3 py-2 text-xs text-[#141312] hover:border-[#8C683D] rounded-[2px]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Tambah</span>
@@ -231,7 +231,7 @@ export function AdminSlotManager({
               type="button"
               disabled={savingConfig}
               onClick={handleSaveDefaults}
-              className="inline-flex items-center gap-1.5 bg-[#F5F5F5] px-3.5 py-2 text-xs font-medium text-[#0D0D0D] hover:bg-[#C9A982] transition-colors rounded-[2px] disabled:opacity-50 ml-auto"
+              className="inline-flex items-center gap-1.5 bg-[#141312] px-3.5 py-2 text-xs font-medium text-[#FFFFFF] hover:bg-[#8C683D] transition-colors rounded-[2px] disabled:opacity-50 ml-auto"
             >
               <Save className="h-3.5 w-3.5" />
               <span>{savingConfig ? 'Simpan...' : 'Simpan'}</span>
@@ -239,8 +239,8 @@ export function AdminSlotManager({
           </div>
 
           {busyDates.length > 0 && (
-            <div className="pt-2 border-t border-[#F5F5F5]/10">
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9A9893] mb-2">
+            <div className="pt-2 border-t border-[#141312]/10">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5F5B54] mb-2">
                 Tanggal Terisi Terdekat
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -251,8 +251,8 @@ export function AdminSlotManager({
                     onClick={() => setSelectedDate(date)}
                     className={`border px-2 py-1 font-mono text-[10px] rounded-[2px] transition-colors ${
                       selectedDate === date
-                        ? 'border-[#C9A982] bg-[#C9A982]/16 text-[#F5F5F5]'
-                        : 'border-[#F5F5F5]/12 bg-[#0D0D0D] text-[#9A9893] hover:text-[#F5F5F5]'
+                        ? 'border-[#8C683D] bg-[#8C683D]/16 text-[#141312]'
+                        : 'border-[#141312]/12 bg-[#F8F7F4] text-[#5F5B54] hover:text-[#141312]'
                     }`}
                   >
                     {date.slice(5)} · {count}/{maxCapacityDraft}
@@ -264,16 +264,16 @@ export function AdminSlotManager({
         </div>
 
         {/* Date Slot Controls */}
-        <div className="lg:col-span-7 space-y-4 border-t lg:border-t-0 lg:border-l border-[#F5F5F5]/10 pt-4 lg:pt-0 lg:pl-5 min-w-0">
+        <div className="lg:col-span-7 space-y-4 border-t lg:border-t-0 lg:border-l border-[#141312]/10 pt-4 lg:pt-0 lg:pl-5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="border border-[#F5F5F5]/16 bg-[#0D0D0D] px-3 py-1.5 font-mono text-xs text-[#F5F5F5] rounded-[2px] focus:border-[#C9A982] focus:outline-none"
+                className="border border-[#141312]/16 bg-[#F8F7F4] px-3 py-1.5 font-mono text-xs text-[#141312] rounded-[2px] focus:border-[#8C683D] focus:outline-none"
               />
-              <span className="text-xs text-[#9A9893] hidden sm:inline">
+              <span className="text-xs text-[#5F5B54] hidden sm:inline">
                 {formatIndonesianDate(selectedDate, true)}
               </span>
             </div>
@@ -284,8 +284,8 @@ export function AdminSlotManager({
               onClick={() => handleToggleSlotBlock(FULL_DAY_SLOT_KEY)}
               className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] rounded-[2px] transition-colors ${
                 fullDayBlockRecord
-                  ? 'border-[#C9A982]/50 bg-[#C9A982]/16 text-[#E6CFAF]'
-                  : 'border-[#F5F5F5]/16 text-[#9A9893] hover:text-[#F5F5F5] hover:border-[#F5F5F5]/30'
+                  ? 'border-[#8C683D]/50 bg-[#8C683D]/16 text-[#E6CFAF]'
+                  : 'border-[#141312]/16 text-[#5F5B54] hover:text-[#141312] hover:border-[#141312]/30'
               }`}
             >
               {fullDayBlockRecord ? (
@@ -323,10 +323,10 @@ export function AdminSlotManager({
                   onClick={() => handleToggleSlotBlock(slot.slotKey)}
                   className={`flex flex-col items-start border p-2.5 text-left rounded-[2px] transition-colors ${
                     isClientBooked
-                      ? 'border-[#C9A982]/40 bg-[#C9A982]/12 text-[#E6CFAF] cursor-default'
+                      ? 'border-[#8C683D]/40 bg-[#8C683D]/10 text-[#E6CFAF] cursor-default'
                       : isBlocked
-                        ? 'border-rose-400/35 bg-rose-500/10 text-rose-200 hover:border-rose-300/60'
-                        : 'border-[#F5F5F5]/12 bg-[#0D0D0D] text-[#F5F5F5] hover:border-[#C9A982]'
+                        ? 'border-rose-300 bg-rose-50 text-rose-800 hover:border-rose-500/60'
+                        : 'border-[#141312]/12 bg-[#F8F7F4] text-[#141312] hover:border-[#8C683D]'
                   }`}
                 >
                   <span className="font-mono text-xs">{slot.slotKey}</span>
@@ -341,7 +341,7 @@ export function AdminSlotManager({
               );
             })}
           </div>
-          <p className="text-[11px] text-[#9A9893]">
+          <p className="text-[11px] text-[#5F5B54]">
             Klik slot kosong untuk blokir jam tertentu, klik slot diblokir untuk membuka kembali.
           </p>
         </div>
